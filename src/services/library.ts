@@ -9,7 +9,16 @@ type LibraryView = {
 
 export const libraryViews: LibraryView[] = [
 	{ name: "All bookmarks", icon: "bookmarks", matches: () => true },
-	{ name: "Untagged", icon: "untagged", matches: (bookmark) => bookmark.tagIds.length === 0 },
+	{
+		name: "Favorites",
+		icon: "star",
+		matches: (bookmark) => bookmark.favorite,
+	},
+	{
+		name: "Untagged",
+		icon: "untagged",
+		matches: (bookmark) => bookmark.tagIds.length === 0,
+	},
 ];
 
 export function matchesSearch(
@@ -18,7 +27,13 @@ export function matchesSearch(
 	tagNames: string[],
 	query: string,
 ): boolean {
-	const fields = [bookmark.title, bookmark.url, ...tagNames];
+	const fields = [
+		bookmark.title,
+		bookmark.url,
+		bookmark.notes,
+		folderName,
+		...tagNames,
+	];
 	const text = query.trim().toLowerCase();
 	return fields.some((field) => field.toLowerCase().includes(text));
 }

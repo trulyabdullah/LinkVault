@@ -1,4 +1,4 @@
-import { detectPlatform } from "./src/utils/url.js";
+import { detectPlatform } from "./src/utils/url.ts";
 
 const testCases = [
 	{

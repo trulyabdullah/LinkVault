@@ -39,3 +39,9 @@ export function detectPlatform(input: string): string | null {
 	}
 	return "Unknown";
 }
+
+export function normalizeURL(input: string): string | null {
+	if (!isValidURL(input)) return null;
+	const url = new URL(input);
+	return url.href;
+}

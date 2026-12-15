@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320">
+  <defs>
+    <pattern id="stripe" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0h10v20H0Z" fill="#222322"/></pattern>
+    <filter id="grain"><feTurbulence baseFrequency=".5" numOctaves="3" stitchTiles="stitch"/></filter>
+  </defs>
+  <path fill="#f6ecd5" d="M0 0h640v320H0z"/>
+  <path fill="#244b98" d="M0 0h160A160 160 0 0 1 0 160Z"/>
+  <path fill="url(#stripe)" d="M160 0h160v160H160Z"/>
+  <path fill="#ef4625" d="M320 0h160v160H320Z"/>
+  <path fill="#1b2027" d="M480 0h160v160H480Z"/>
+  <circle cx="480" cy="80" r="78" fill="#ffb916"/>
+  <path fill="#ffb916" d="M0 160h160v160H0Z"/>
+  <path d="M160 160v160H0Z" fill="#1b2027"/>
+  <circle cx="240" cy="240" r="80" fill="#ed4224"/>
+  <path d="M320 320a160 160 0 0 1 160-160v160Z" fill="#244b98"/>
+  <path d="M480 160h160v160z" fill="#ef4625"/>
+  <path filter="url(#grain)" opacity=".17" d="M0 0h640v320H0z"/>
+</svg>

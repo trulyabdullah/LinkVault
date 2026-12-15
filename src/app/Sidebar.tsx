@@ -1,0 +1,59 @@
+import { Bookmark, Ellipsis, Folder, Info, Link2, Monitor, Plus, Star, Tag } from "lucide-react";
+import type { Vault } from "../types/vault";
+import type { Collection } from "../services/organize";
+import { libraryViews } from "../services/library";
+import type { Panel } from "./dialogs";
+
+export type Selection = { kind: "view" | Collection; id: string };
+
+const icons = { bookmarks: Bookmark, star: Star, untagged: Tag };
+const groups = ["folders", "tags"] as const;
+
+type Props = {
+	vault: Vault;
+	current: Selection;
+	choose: (selection: Selection) => void;
+	open: (panel: Panel) => void;
+};
+
+export function Sidebar({ vault, current, choose, open }: Props) {
+	return <nav className="sidebar" aria-label="Library">
+		<div className="logo"><span><Link2 size={25} strokeWidth={2.6} /></span>LinkVault</div>
+		<div className="nav-scroll">
+			{libraryViews.map(({ name, matches, icon }) => {
+				const Icon = icons[icon];
+				return <button key={name} className="nav-row" aria-pressed={current.kind === "view" && current.id === name}
+					onClick={() => choose({ kind: "view", id: name })}>
+					<Icon size={18} />{name}<span className="total">{vault.bookmarks.filter(matches).length}</span>
+				</button>;
+			})}
+			{groups.map((group) => {
+				const folders = group === "folders";
+				const noun = folders ? "folder" : "tag";
+				return <section key={group}>
+					<div className="section-title">
+						{group}
+						<button className="icon" aria-label={"New " + noun} onClick={() => open({ kind: "name", group })}><Plus /></button>
+					</div>
+					{vault[group].map(({ id, name }, index) => {
+						const count = vault.bookmarks.filter((item) => folders ? item.folderId === id : item.tagIds.includes(id)).length;
+						return <div key={id} className="nav-item">
+							<button className="nav-row" aria-pressed={current.kind === group && current.id === id}
+								onClick={() => choose({ kind: group, id })}>
+								{folders ? <Folder size={18} className={"folder color" + index % 6} />
+									: <span className={"tag-dot color" + index % 6} />}
+								<span className="truncate">{name}</span><span className="total">{count}</span>
+							</button>
+							<button className="icon manage" aria-label={"Manage " + name + " " + noun}
+								onClick={() => open({ kind: "name", group, id })}><Ellipsis /></button>
+						</div>;
+					})}
+					{!vault[group].length && <button className="nav-row" onClick={() => open({ kind: "name", group })}>Create a {noun}</button>}
+				</section>;
+			})}
+		</div>
+		<button className="session" onClick={() => open({ kind: "session" })}>
+			<Monitor size={19} /><span>Temporary session<small>Resets on refresh</small></span><Info size={16} />
+		</button>
+	</nav>;
+}

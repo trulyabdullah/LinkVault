@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320">
+  <defs>
+    <radialGradient id="bg"><stop stop-color="#103f55"/><stop offset="1" stop-color="#091727"/></radialGradient>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#79d7f2" opacity=".38"/></pattern>
+    <pattern id="lines" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h8" stroke="#62dffa"/></pattern>
+    <ellipse id="ring" rx="116" ry="44" fill="none" stroke="#69e1ff" stroke-width="9"/>
+    <path id="waves" d="M-100 0C96 0 137 270 361 270S540 194 750 205" fill="none" stroke="#56d7ec" stroke-width="1.3"/>
+    <g id="set"><use href="#waves"/><use href="#waves" y="8"/><use href="#waves" y="16"/><use href="#waves" y="24"/><use href="#waves" y="32"/></g>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h640v320H0z"/>
+  <path fill="url(#dots)" d="M0 0h640v320H0z"/>
+  <g opacity=".25"><use href="#set" y="6"/><use href="#set" y="46"/><use href="#set" y="86"/>
+    <g transform="translate(640 320) rotate(180)"><use href="#set" y="6"/><use href="#set" y="46"/><use href="#set" y="86"/></g>
+  </g>
+  <g transform="translate(320 160)"><use href="#ring"/><use href="#ring" transform="rotate(60)"/><use href="#ring" transform="rotate(120)"/><circle r="21" fill="#69e1ff"/></g>
+</svg>

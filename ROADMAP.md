@@ -8,14 +8,30 @@ Run `npm run dev` in this folder and open the local URL printed by Next.js. Use 
 
 **Try the local vault** — Save a public link with a tag and a note, mark it as a favorite, and refresh. Try a wrong passphrase, then enter the correct one and search for a word in your note. Clear the search and check Favorites. Use **Lock vault** when you finish.
 
-The only copy is in this browser. Clearing site data or losing the passphrase can permanently lose access. There is no reset, backup or cloud sync yet. Use practice links while the security design is under review.
+Your vault stays in this browser unless you download a backup. There is no cloud sync. Clearing site data removes the local copy. Use practice links while the security design is under review.
+
+### Passphrase and recovery
+
+- **Local vault** → **Change passphrase** asks for the current passphrase and a new one twice. The active recovery key stays valid.
+- New vaults offer a recovery key by default. To enable recovery later, replace a lost key or turn it off, open **Local vault** → **Recovery key** and enter the current passphrase.
+- Save the displayed key separately from your vault and backups. The downloaded text file contains the secret in plain text. Anyone with the key and a matching vault can read the contents. LinkVault cannot show the key again. A new key takes effect only after you confirm that you saved it.
+- If you forget the passphrase, choose **Use recovery key** on the unlock screen. Enter the active key, set a new passphrase and save the replacement key. Confirming replaces both credentials for this browser. Without either credential, a locked vault cannot be opened.
+- Download a fresh backup after changing credentials. Earlier files still use the credentials they had when saved. Keep any old keys you still need for those files separate from the backups. A recovery key alone cannot recreate deleted bookmarks.
+
+### Back up and restore
+
+1. In the sidebar, choose **Local vault** → **Download backup**. On a phone, open the navigation menu first. Save the encrypted `.linkvault` file somewhere separate from this browser. The file contains the version open in that tab. Download a new copy after important edits.
+2. In a fresh browser profile, choose **Restore backup** on the create screen. Select the file and enter the passphrase used when it was downloaded. If recovery was enabled at the time, you can also select **Use recovery key**, enter the matching key and set a new passphrase. Choose **Verify backup**, check the counts, save any replacement key and select **Restore vault**.
+3. To replace an existing vault, unlock it and use **Local vault** → **Restore backup**. Download your current vault first if you want to keep its changes. **Replace vault** overwrites the whole local copy. A passphrase-based restore brings back the file’s original credentials.
+
+If you cannot unlock the current browser’s vault, restore a known-good backup in a separate browser profile to preserve the local copy.
 
 Work through one visible behavior at a time. Predict the result, run the example, read the code, then change one thing and run the tests again. Use sample links until the encryption and privacy checks pass.
 
 1. Run `npm run demo` with Node 24 to see a site remembered, a bookmark moved and a duplicate caught.
 2. Read [the first lesson](docs/first-save.md) alongside [saveBookmark](src/services/bookmarkService.ts).
 3. Run `npm test` and `npm run typecheck`. On Windows, use `npm.cmd` in place of `npm` if PowerShell blocks the npm script.
-4. Run `node checks/vaultStorage.js` to test in-memory IndexedDB. To test the actual site, run `npm run build` followed by `node checks/browser.js`. The browser check launches installed Chrome in an isolated profile and serves the static export on a temporary loopback port. For Edge, set `BROWSER_CHANNEL` to `msedge`.
+4. Run `node checks/vaultStorage.js` to test in-memory IndexedDB and `node checks/vaultBackup.js` to check the file format. To test the actual site, run `npm run build` followed by `node checks/browser.js`. The browser check launches installed Chrome in isolated profiles and serves the static export on a temporary loopback port. For Edge, set `BROWSER_CHANNEL` to `msedge`.
 
 ## Follow one edit through the code
 
@@ -24,6 +40,9 @@ Work through one visible behavior at a time. Predict the result, run the example
 3. [Dashboard](src/app/Dashboard.tsx) sends every edit, including stars and Undo, through `apply`. Follow `onChange` back to Home and then to `saveChanges`. Only a successful write replaces the displayed vault.
 4. [Vault storage](src/services/vaultStorage.ts) checks that the previous encrypted record still matches before writing in the same transaction. If a second tab changed it, copy any unsaved draft before reloading.
 5. Locking drops the open session and unmounts the dashboard. Reloading reads the encrypted record again. No passphrase is needed for individual saves while the session stays open.
+6. For a restore, [readVaultBackup](src/services/vaultBackup.ts) reads the header, salt, wrapped key, optional recovery wrapper, IV and encrypted contents. [prepareVaultRestore](src/services/vaultSession.ts) unlocks and validates it in memory. The [restore dialog](src/app/VaultBackups.tsx) receives counts, any newly generated recovery key and a function that saves the checked record only after confirmation. A competing edit in another tab stops the replacement.
+
+`LinkVault/1` files use a passphrase only. `LinkVault/2` adds a second AES-KW wrapper under a random 256-bit recovery key. AES-GCM authenticates the recovery wrapper with the vault contents. A passphrase change rewraps the same vault key with a new salt. Anyone who retained that underlying vault key can still decrypt later data encrypted with it. Setting up, replacing, removing or using recovery generates a fresh vault key and re-encrypts the local copy.
 
 ## What was already here
 
@@ -83,8 +102,9 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 
 - [ ] Write down what the service can see and the recovery policy below. Agree on a versioned encrypted format and review the design before storing real data.
 - [x] Create a local vault, unlock it, commit encrypted changes and lock manually or after 15 minutes of inactivity. Store the wrapped vault key, its version and salt, the IV and ciphertext in [IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API).
-- [ ] Add passphrase change and an offline recovery option. Review the format and threat model before relying on these features for private data.
-- [ ] Add encrypted export and import. Validate the decrypted structure, version, IDs and URLs. Verify a replacement before overwriting the last good copy. Handle storage limits, interrupted writes and browser data loss.
+- [x] Add passphrase changes and offline recovery for local vaults and encrypted backups.
+- [x] Add encrypted export and import. Check the format version, decrypted structure, IDs and URLs. Preview before replacement and preserve the existing vault if a write fails.
+- [ ] Measure storage limits and test restoring large vaults across browsers and phones.
 
 **Checkpoint** — Refresh into a locked vault. Try a wrong passphrase, a corrupted backup and a successful recovery on a second browser. No failure should overwrite good data. Learn async code and browser storage.
 

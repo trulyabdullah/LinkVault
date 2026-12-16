@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Vault } from "../types/vault";
 import { loadVault } from "../services/vaultStorage";
 import { saveChanges, type VaultSession } from "../services/vaultSession";
@@ -9,7 +9,7 @@ import { VaultAccess, type AccessScreen } from "./VaultAccess";
 import { exampleVault } from "./examples";
 
 type Screen =
-	| { kind: AccessScreen }
+	| { kind: AccessScreen; hasRecovery?: boolean }
 	| { kind: "demo"; vault: Vault }
 	| { kind: "open"; session: VaultSession };
 
@@ -17,6 +17,28 @@ const IDLE_TIMEOUT = 15 * 60 * 1000;
 
 export default function Home() {
 	const [screen, setScreen] = useState<Screen>({ kind: "checking" });
+	const securityChannel = useRef<BroadcastChannel | null>(null);
+
+	useEffect(() => {
+		if (!window.BroadcastChannel) return;
+		let channel: BroadcastChannel;
+		try {
+			channel = new BroadcastChannel("linkvault-security");
+		} catch {
+			// Storage checks still reject stale saves if the browser blocks tab messaging.
+			return;
+		}
+		securityChannel.current = channel;
+		channel.onmessage = event => {
+			if (event.data === "credentials-changed") {
+				setScreen(current => current.kind === "demo" ? current : { kind: "checking" });
+			}
+		};
+		return () => {
+			securityChannel.current = null;
+			channel.close();
+		};
+	}, []);
 
 	useEffect(() => {
 		if (screen.kind !== "checking") return;
@@ -26,7 +48,7 @@ export default function Home() {
 			try {
 				if (!window.crypto.subtle) throw new Error("Web Crypto unavailable");
 				const stored = await loadVault();
-				if (!cancelled) setScreen({ kind: stored ? "locked" : "create" });
+				if (!cancelled) setScreen({ kind: stored ? "locked" : "create", hasRecovery: !!stored?.recoveryWrap });
 			} catch {
 				// A failed read must never send the user through new vault creation.
 				if (!cancelled) setScreen({ kind: "unavailable" });
@@ -42,8 +64,19 @@ export default function Home() {
 		setScreen({ kind: "checking" });
 	}
 
+	function open(session: VaultSession) {
+		// A delayed unlock or write must never reopen a locked screen.
+		setScreen(current => current === screen ? { kind: "open", session } : current);
+	}
+
+	function credentialsChanged(session: VaultSession) {
+		securityChannel.current?.postMessage("credentials-changed");
+		open(session);
+	}
+
 	useEffect(() => {
-		if (screen.kind !== "open") return;
+		// Setup, recovery and restore can also hold a decrypted session before confirmation.
+		if (screen.kind === "checking" || screen.kind === "demo" || screen.kind === "unavailable") return;
 		let lastActivity = Date.now();
 		let timer = window.setTimeout(lock, IDLE_TIMEOUT);
 
@@ -71,21 +104,23 @@ export default function Home() {
 	}, [screen.kind]);
 
 	if (screen.kind === "demo") {
-		return <Dashboard demo vault={screen.vault} onExit={lock}
+		return <Dashboard vault={screen.vault} onExit={lock}
 			onChange={async vault => setScreen({ kind: "demo", vault })} />;
 	}
 
 	if (screen.kind === "open") {
 		return <Dashboard vault={screen.session.vault} onExit={lock}
+			local={{
+				snapshot: screen.session.snapshot,
+				onUpdated: credentialsChanged,
+			}}
 			onChange={async next => {
-				const session = await saveChanges(screen.session, next);
-				// A delayed write must never reopen a locked screen.
-				setScreen(current => current === screen ? { kind: "open", session } : current);
+				open(await saveChanges(screen.session, next));
 			}} />;
 	}
 
-	return <VaultAccess key={screen.kind} mode={screen.kind}
-		onOpen={session => setScreen({ kind: "open", session })}
+	return <VaultAccess key={screen.kind} mode={screen.kind} hasRecovery={!!screen.hasRecovery}
+		onOpen={open} onUpdated={credentialsChanged}
 		onDemo={() => setScreen({ kind: "demo", vault: exampleVault() })}
 		onRetry={lock} />;
 }

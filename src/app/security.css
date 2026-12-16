@@ -1,0 +1,40 @@
+.backup-tools + .backup-tools { margin-top: 0; border-top: 0; }
+.security-form fieldset, .key-card { display: grid; gap: 15px; }
+.security-form .remove { min-height: 40px; }
+.key-check {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+}
+.key-check input {
+	margin: 0;
+	width: 17px;
+	height: 17px;
+	flex-shrink: 0;
+	cursor: pointer;
+	accent-color: var(--accent);
+}
+.key-card code {
+	background: var(--tint);
+	color: #382481;
+	padding: 14px;
+	text-align: center;
+	font: 600 16px/1.8 ui-monospace, monospace;
+	overflow-wrap: normal;
+	border-radius: 11px;
+	user-select: all;
+}
+.key-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.key-buttons button { flex: 1; padding-inline: 10px; }
+.key-hint { color: var(--soft); font-size: 13px; }
+.key-card + .key-hint { margin-top: 14px; }
+.recovery-link { color: var(--accent); font-size: 14px; font-weight: 650; justify-self: start; }
+.access-inner .recovery-link { display: flex; margin: 18px auto 0; }
+.recovery-link:hover { text-decoration: underline; }
+@media (max-width: 400px) {
+	.key-buttons button { font-size: 13px; padding-inline: 6px; gap: 5px; }
+	.security-form .remove { font-size: 13px; }
+}

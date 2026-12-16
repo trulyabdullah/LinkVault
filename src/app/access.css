@@ -61,7 +61,7 @@
 .access-inner .error { font-size: 14px; }
 .access-note { display: flex; gap: 9px; margin-top: 18px; color: var(--soft); font-size: 13px; line-height: 1.55; }
 .access-note svg { margin-top: 2px; }
-.access-demo { display: flex; justify-content: center; margin-top: 26px; padding-top: 19px; border-top: 1px solid var(--line); }
+.access-demo { display: flex; justify-content: space-evenly; gap: 6px; flex-wrap: wrap; margin-top: 26px; padding-top: 19px; border-top: 1px solid var(--line); }
 .access-demo button { color: var(--accent); font-size: 14px; padding: 6px; font-weight: 650; }
 .access-demo button:hover { text-decoration: underline; }
 .checking { display: flex; gap: 10px; color: var(--soft); align-items: center; justify-content: center; }

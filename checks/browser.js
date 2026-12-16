@@ -42,9 +42,300 @@ async function unlock(page, input = phrase) {
 	await button(page, "Unlock vault").click();
 }
 
+async function checkBackups(page, browser) {
+	await page.getByRole("button", { name: /Local vault/ }).click();
+	await screenshot(page, "backups");
+	const downloading = page.waitForEvent("download");
+	await button(page, "Download backup").click();
+	const download = await downloading;
+	const name = download.suggestedFilename();
+	assert.match(name, /^LinkVault-.*\.linkvault$/);
+	const buffer = await readFile(await download.path());
+	assert.equal(buffer.subarray(0, 12).toString(), "LinkVault/1\n");
+	for (const secret of [phrase, title, "Distinctive test note", "github.com"]) assert.ok(!buffer.includes(secret));
+	await button(page, "Close dialog").click();
+
+	// A new browser context has no IndexedDB records or shared passphrase state.
+	const destination = await browser.newContext({ viewport: { width: 390, height: 844 } });
+	destination.setDefaultTimeout(10000);
+	const restored = await destination.newPage();
+	const problems = [];
+	restored.on("pageerror", error => problems.push(error.message));
+	restored.on("request", request => {
+		if (!request.url().startsWith(origin + "/") || request.method() !== "GET") problems.push("Unexpected request");
+	});
+	const dialog = restored.getByRole("dialog");
+	async function verify(data, input = phrase) {
+		await field(restored, "Backup file").setInputFiles({ name, mimeType: "application/octet-stream", buffer: data });
+		await field(restored, "Backup passphrase").fill(input);
+		await button(restored, "Verify backup").click();
+	}
+	async function previewReplacement() {
+		await button(restored, "Open navigation").click();
+		await restored.getByRole("button", { name: /Local vault/ }).click();
+		await button(restored, "Restore backup").click();
+		await verify(buffer);
+		await button(restored, "Replace vault").waitFor();
+	}
+
+	await restored.goto(origin);
+	await button(restored, "Restore backup").click();
+	await screenshot(restored, "restore");
+	await verify(buffer.subarray(0, 12));
+	await dialog.getByRole("alert").filter({ hasText: "incomplete" }).waitFor();
+	await verify(buffer, "wrong passphrase");
+	await dialog.getByRole("alert").filter({ hasText: "Couldn’t verify" }).waitFor();
+	const damaged = Buffer.from(buffer);
+	damaged[damaged.length - 1] ^= 1;
+	await verify(damaged);
+	await dialog.getByRole("alert").filter({ hasText: "Couldn’t verify" }).waitFor();
+	await verify(buffer);
+	await button(restored, "Restore vault").waitFor();
+	assert.deepEqual(await dialog.locator("dd").allTextContents(), ["1", "1", "1"]);
+	await screenshot(restored, "restore-preview");
+	await button(restored, "Restore vault").click();
+	await restored.locator("article .star[aria-pressed=true]").waitFor();
+	await restored.reload();
+	await unlock(restored);
+	await button(restored, "Edit " + title).click();
+	assert.equal(await notes(restored).inputValue(), "Distinctive test note ☕");
+	await button(restored, "Cancel").click();
+	await button(restored, "Favorite " + title).click();
+	await restored.locator("article .star[aria-pressed=false]").waitFor();
+	await previewReplacement();
+	await screenshot(restored, "replace-preview");
+	await button(restored, "Cancel").click();
+	await restored.reload();
+	await unlock(restored);
+	await restored.locator("article .star[aria-pressed=false]").waitFor();
+	await previewReplacement();
+	// Abort after the put request succeeds but before the transaction commits.
+	await restored.evaluate(() => {
+		const put = IDBObjectStore.prototype.put;
+		IDBObjectStore.prototype.put = function (...args) {
+			const request = put.apply(this, args);
+			request.onsuccess = () => this.transaction.abort();
+			return request;
+		};
+	});
+	await button(restored, "Replace vault").click();
+	await dialog.getByRole("alert").filter({ hasText: "Couldn’t save" }).waitFor();
+	await restored.reload();
+	await unlock(restored);
+	await restored.locator("article .star[aria-pressed=false]").waitFor();
+	await previewReplacement();
+	await button(restored, "Replace vault").click();
+	await restored.locator("article .star[aria-pressed=true]").waitFor();
+	await restored.reload();
+	await unlock(restored);
+	await restored.locator("article .star[aria-pressed=true]").waitFor();
+	assert.deepEqual(problems, []);
+	await destination.close();
+	console.log("Verified download, invalid files, fresh restore, cancellation, rollback and confirmed replacement.");
+}
+
+async function checkSecurity(browser) {
+	const changed = "a different browser passphrase";
+	const afterReset = "after using my recovery key";
+	const errors = [];
+	async function freshProfile(width) {
+		const context = await browser.newContext({ viewport: { width, height: 780 } });
+		context.setDefaultTimeout(12000);
+		context.on("page", page => page.on("pageerror", error => errors.push(error.message)));
+		context.on("request", request => {
+			if (!request.url().startsWith(origin + "/") || request.method() !== "GET") errors.push("Unexpected request");
+		});
+		const page = await context.newPage();
+		await page.goto(origin);
+		return page;
+	}
+	const page = await freshProfile(1280);
+	const dialog = page.getByRole("dialog");
+	const alert = dialog.getByRole("alert");
+	async function settings(action) {
+		if (page.viewportSize().width < 800) await button(page, "Open navigation").click();
+		await page.getByRole("button", { name: /Local vault/ }).click();
+		if (action) await button(dialog, action).click();
+	}
+	async function chooseNew(target, value) {
+		await field(target, "New passphrase").fill(value);
+		await field(target, "Confirm new passphrase").fill(value);
+	}
+	async function readKey(target, confirm) {
+		const modal = target.getByRole("dialog");
+		const key = await modal.locator("code").textContent();
+		assert.ok(/^[0-9A-F]{8}(-[0-9A-F]{8}){7}$/.test(key));
+		assert.ok(await button(modal, confirm).isDisabled());
+		assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth));
+		return key;
+	}
+	async function activate(target, confirm) {
+		await field(target, "I saved my recovery key").check();
+		await button(target, confirm).click();
+		await target.getByRole("dialog").waitFor({ state: "hidden" });
+	}
+	async function create() {
+		await field(page, "Passphrase").fill(phrase);
+		await field(page, "Confirm passphrase").fill(phrase);
+		await button(page, "Create vault").click();
+		return readKey(page, "Finish setup");
+	}
+
+	const discarded = await create();
+	await button(dialog, "Cancel").click();
+	await page.reload();
+	await create();
+	await page.evaluate(() => {
+		const future = Date.now() + 16 * 60_000;
+		Date.now = () => future;
+		document.dispatchEvent(new Event("visibilitychange"));
+	});
+	await dialog.waitFor({ state: "hidden" });
+	await page.reload();
+	const key = await create();
+	assert.ok(key !== discarded);
+	const secretDownload = page.waitForEvent("download");
+	await button(dialog, "Download key").click();
+	const secretFile = await secretDownload;
+	assert.equal(secretFile.suggestedFilename(), "LinkVault-recovery-key.txt");
+	assert.ok((await readFile(await secretFile.path(), "utf8")) === key);
+	await secretFile.delete();
+	// Exercise the copy button without replacing the user's clipboard.
+	await page.evaluate(() => {
+		Object.defineProperty(navigator, "clipboard", { value: { writeText: async value => {
+			if (value !== document.querySelector("dialog code").textContent) throw new Error("Copy failed");
+		} } });
+	});
+	await button(dialog, "Copy key").click();
+	await dialog.getByText(/Key copied/).waitFor();
+	await activate(page, "Finish setup");
+	await button(page, "Add link").first().click();
+	await field(page, "Link").fill("https://github.com/example/security");
+	await field(page, "Title").fill(title);
+	await button(page, "Save link").click();
+	await button(page, "Edit " + title).waitFor();
+	await settings();
+	const downloading = page.waitForEvent("download");
+	await button(dialog, "Download backup").click();
+	const backup = await downloading;
+	const buffer = await readFile(await backup.path());
+	assert.equal(buffer.subarray(0, 12).toString(), "LinkVault/2\n");
+	assert.ok(!buffer.includes(key) && !buffer.includes(phrase) && !buffer.includes(title));
+	await button(dialog, "Close").click();
+	const otherTab = await page.context().newPage();
+	await otherTab.goto(origin);
+	await unlock(otherTab);
+	await button(otherTab, "Edit " + title).waitFor();
+
+	await settings("Change passphrase");
+	await screenshot(page, "change-passphrase");
+	await field(dialog, "Current passphrase").fill("wrong passphrase");
+	await chooseNew(dialog, changed);
+	await field(dialog, "Confirm new passphrase").fill(phrase);
+	await button(dialog, "Change passphrase").click();
+	await alert.filter({ hasText: "don’t match" }).waitFor();
+	await field(dialog, "Confirm new passphrase").fill(changed);
+	await button(dialog, "Change passphrase").click();
+	await alert.filter({ hasText: "current passphrase" }).waitFor();
+	await field(dialog, "Current passphrase").fill(phrase);
+	await button(dialog, "Change passphrase").click();
+	await page.getByText("Passphrase changed", { exact: true }).waitFor();
+	await button(otherTab, "Unlock vault").waitFor();
+	await otherTab.close();
+	await page.reload();
+	await unlock(page, phrase);
+	await page.locator("form").getByRole("alert").waitFor();
+	await unlock(page, changed);
+	await button(page, "Edit " + title).waitFor();
+	await button(page, "Lock vault").click();
+
+	await page.setViewportSize({ width: 375, height: 740 });
+	await button(page, "Use recovery key").click();
+	await screenshot(page, "reset");
+	await field(dialog, "Recovery key").fill(discarded);
+	await chooseNew(dialog, afterReset);
+	await button(dialog, "Continue").click();
+	await alert.filter({ hasText: "Couldn’t recover" }).waitFor();
+	await field(dialog, "Recovery key").fill(key);
+	await button(dialog, "Continue").click();
+	const replacement = await readKey(page, "Reset passphrase");
+	assert.ok(replacement !== key);
+	// An aborted reset must leave the old key and passphrase usable.
+	await page.evaluate(() => {
+		const put = IDBObjectStore.prototype.put;
+		IDBObjectStore.prototype.put = function (...args) {
+			const request = put.apply(this, args);
+			request.onsuccess = () => this.transaction.abort();
+			return request;
+		};
+	});
+	await field(page, "I saved my recovery key").check();
+	await button(dialog, "Reset passphrase").click();
+	await alert.filter({ hasText: "Couldn’t save" }).waitFor();
+	await page.reload();
+	await unlock(page, changed);
+	await button(page, "Lock vault").click();
+	await button(page, "Use recovery key").click();
+	await field(dialog, "Recovery key").fill(key);
+	await chooseNew(dialog, afterReset);
+	await button(dialog, "Continue").click();
+	const active = await readKey(page, "Reset passphrase");
+	assert.ok(active !== replacement);
+	await activate(page, "Reset passphrase");
+	await button(page, "Edit " + title).waitFor();
+	await page.reload();
+	await unlock(page, afterReset);
+	await button(page, "Edit " + title).waitFor();
+	await settings("Recovery key");
+	await screenshot(page, "manage-recovery");
+	await field(dialog, "Current passphrase").fill(afterReset);
+	await button(dialog, "Replace key").click();
+	const rotated = await readKey(page, "Activate key");
+	assert.ok(rotated !== active);
+	await activate(page, "Activate key");
+	await settings("Recovery key");
+	await button(dialog, "Remove key").click();
+	await field(dialog, "Current passphrase").fill(afterReset);
+	await button(dialog, "Remove key").click();
+	await page.getByText("Recovery key removed", { exact: true }).waitFor();
+	await page.reload();
+	await button(page, "Unlock vault").waitFor();
+	assert.equal(await button(page, "Use recovery key").count(), 0);
+	await unlock(page, afterReset);
+	await settings("Recovery key");
+	await field(dialog, "Current passphrase").fill(afterReset);
+	await button(dialog, "Generate key").click();
+	await readKey(page, "Activate key");
+	await activate(page, "Activate key");
+	await page.reload();
+	await button(page, "Use recovery key").waitFor();
+	await page.context().close();
+	console.log("Verified enrollment, cancellation, key export, passphrase change, cross-tab lock, reset, rotation and removal.");
+
+	const restored = await freshProfile(360);
+	await button(restored, "Restore backup").click();
+	await field(restored, "Backup file").setInputFiles({
+		name: backup.suggestedFilename(), mimeType: "application/octet-stream", buffer,
+	});
+	await button(restored, "Use recovery key").click();
+	await field(restored, "Recovery key").fill(key);
+	await chooseNew(restored, changed);
+	await button(restored, "Verify backup").click();
+	assert.ok(await readKey(restored, "Restore vault") !== key);
+	await activate(restored, "Restore vault");
+	await button(restored, "Edit " + title).waitFor();
+	await restored.reload();
+	await unlock(restored, changed);
+	await button(restored, "Edit " + title).waitFor();
+	await restored.context().close();
+	assert.deepEqual(errors, []);
+	console.log("Recovered a backup with its original key into an isolated mobile browser profile.");
+}
+
 let browser;
 try {
 	browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
+	await checkSecurity(browser);
 	const context = await browser.newContext({ viewport: { width: 1366, height: 840 } });
 	context.setDefaultTimeout(10000);
 	const errors = [];
@@ -69,6 +360,7 @@ try {
 	await button(page, "Create vault").click();
 	await page.locator("form").getByRole("alert").filter({ hasText: "don’t match" }).waitFor();
 	await field(page, "Confirm passphrase").fill(phrase);
+	await field(page, "Set up a recovery key").uncheck();
 	await button(page, "Create vault").click();
 	await page.getByText("No bookmarks here yet").waitFor();
 	await screenshot(page, "empty");
@@ -128,6 +420,7 @@ try {
 	await button(page, "Undo").click();
 	await button(page, "Favorite " + title).waitFor();
 	console.log("A refresh locked the vault. Wrong-key rejection, reopening, favorite, notes, tag and undo passed.");
+	await checkBackups(page, browser);
 
 	const otherTab = await context.newPage();
 	await otherTab.goto(origin);

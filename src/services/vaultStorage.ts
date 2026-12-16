@@ -5,6 +5,7 @@ import { isStoredVault } from "./vaultValidation.ts";
 export type StoredVault = {
 	wrappedVaultKey: WrappedVaultKey;
 	encryptedVault: EncryptedVault;
+	recoveryWrap?: ArrayBuffer;
 };
 
 const DATABASE_NAME = "LinkVault";
@@ -25,6 +26,10 @@ function sameBytes(left: Uint8Array, right: Uint8Array) {
 function matchesSnapshot(current: unknown, expected: StoredVault | null) {
 	if (expected === null) return current === undefined;
 	if (!isStoredVault(current)) return false;
+	if (current.recoveryWrap || expected.recoveryWrap) {
+		if (!current.recoveryWrap || !expected.recoveryWrap ||
+			!sameBytes(new Uint8Array(current.recoveryWrap), new Uint8Array(expected.recoveryWrap))) return false;
+	}
 	const { encryptedVault, wrappedVaultKey } = current;
 	return sameBytes(encryptedVault.iv, expected.encryptedVault.iv)
 		&& sameBytes(wrappedVaultKey.salt, expected.wrappedVaultKey.salt)

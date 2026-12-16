@@ -55,7 +55,7 @@ export function Sidebar({ vault, current, choose, open, demo }: Props) {
 		</div>
 		<button className="session" onClick={() => open({ kind: "session" })}>
 			{demo ? <><Monitor size={19} /><span>Demo session<small>Resets on refresh</small></span></>
-				: <><ShieldCheck size={20} /><span>Local vault<small>Encrypted on device</small></span></>}
+				: <><ShieldCheck size={20} /><span>Local vault<small>Security &amp; backups</small></span></>}
 			<Info size={16} />
 		</button>
 	</nav>;

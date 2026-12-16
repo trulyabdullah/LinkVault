@@ -1,10 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { CheckCircle2, Download, FileUp, LoaderCircle } from "lucide-react";
 import { BackupFormatError, createVaultBackup } from "../services/vaultBackup";
-import { prepareVaultRestore, type VaultSession } from "../services/vaultSession";
+import { NoRecoveryKeyError, prepareVaultRestore, type VaultSession } from "../services/vaultSession";
 import { VaultConflictError, type StoredVault } from "../services/vaultStorage";
 import { Dialog } from "./dialogs";
-import { PassphraseField } from "./PassphraseField";
+import { newPassphraseError, NewPassphraseFields, PassphraseField } from "./PassphraseField";
+import { RecoveryKeyCard } from "./RecoveryKey";
+import { downloadFile } from "./download";
 import "./backups.css";
 
 export function DownloadBackup({ snapshot }: { snapshot: StoredVault }) {
@@ -14,19 +16,8 @@ export function DownloadBackup({ snapshot }: { snapshot: StoredVault }) {
 		setFailed(false);
 		try {
 			const file = createVaultBackup(snapshot);
-			const link = document.createElement("a");
 			const timestamp = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
-			link.download = "LinkVault-" + timestamp + "Z.linkvault";
-			const url = URL.createObjectURL(file);
-			try {
-				link.href = url;
-				document.body.append(link);
-				link.click();
-			} finally {
-				link.remove();
-				// Let the browser start reading the file before releasing the URL.
-				window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-			}
+			downloadFile(file, "LinkVault-" + timestamp + "Z.linkvault");
 		} catch {
 			setFailed(true);
 		}
@@ -50,32 +41,31 @@ type Preview = Awaited<ReturnType<typeof prepareVaultRestore>>;
 
 export function RestoreDialog({ current, close, onRestored }: Props) {
 	const [preview, setPreview] = useState<Preview | null>(null);
+	const [useRecovery, setUseRecovery] = useState(false);
+	const [saved, setSaved] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
-
-	// The create screen has no open session timer. Expire its verified key too.
-	useEffect(() => {
-		if (!preview || busy) return;
-		const timer = window.setTimeout(() => {
-			setPreview(null);
-			setError("The preview expired. Verify your backup again.");
-		}, 15 * 60 * 1000);
-		return () => window.clearTimeout(timer);
-	}, [preview, busy]);
 
 	async function verify(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (busy) return;
 		const fields = new FormData(event.currentTarget);
 		const file = fields.get("backup");
-		const passphrase = fields.get("backupPassphrase");
+		const passphrase = fields.get(useRecovery ? "newPassphrase" : "backupPassphrase");
 		if (!(file instanceof File) || typeof passphrase !== "string") return;
+		if (useRecovery) {
+			const problem = newPassphraseError(fields);
+			if (problem) return setError(problem);
+		}
+		const recoveryKey = useRecovery ? String(fields.get("recoveryKey")) : undefined;
 		setBusy(true);
+		setSaved(false);
 		setError("");
 		try {
-			setPreview(await prepareVaultRestore(file, passphrase, current));
+			setPreview(await prepareVaultRestore(file, passphrase, current, recoveryKey));
 		} catch (reason) {
-			setError(reason instanceof BackupFormatError ? reason.message
+			setError(reason instanceof BackupFormatError || reason instanceof NoRecoveryKeyError ? reason.message
+				: useRecovery ? "Couldn’t verify the backup. Check the original recovery key or try an undamaged copy."
 				: "Couldn’t verify the backup. Check the original passphrase or try an undamaged copy.");
 		} finally {
 			setBusy(false);
@@ -83,7 +73,7 @@ export function RestoreDialog({ current, close, onRestored }: Props) {
 	}
 
 	async function confirmRestore() {
-		if (!preview || busy) return;
+		if (!preview || busy || (preview.recoveryKey && !saved)) return;
 		setBusy(true);
 		setError("");
 		try {
@@ -109,21 +99,35 @@ export function RestoreDialog({ current, close, onRestored }: Props) {
 					from the backup will be lost. Download the current vault first if you want to keep it.</p>
 				<DownloadBackup snapshot={current} />
 			</> : <p>Restore these bookmarks, folders, tags and site rules in this browser.</p>}
-			<p>Use the backup’s passphrase the next time you unlock.</p>
+			{preview.recoveryKey ? <>
+				<p><strong>Save your new recovery key.</strong> Restoring activates your new passphrase and this key.
+					The original file keeps its old credentials.</p>
+				<RecoveryKeyCard recoveryKey={preview.recoveryKey} saved={saved} onSaved={setSaved} busy={busy} />
+			</> : <p>Use the backup’s passphrase the next time you unlock. {preview.hasRecovery
+				? "Its original recovery key will also work." : "This backup has no recovery key."}</p>}
 			{error && <p className="error" role="alert">{error}</p>}
 			<div className="actions">
 				<button className="secondary" disabled={busy} onClick={close}>Cancel</button>
-				<button className={current ? "primary danger" : "primary"} disabled={busy} onClick={confirmRestore}>
+				<button className={current ? "primary danger" : "primary"} disabled={busy || (!!preview.recoveryKey && !saved)} onClick={confirmRestore}>
 					{busy ? "Restoring…" : current ? "Replace vault" : "Restore vault"}
 				</button>
 			</div>
 		</div> : <form className="backup-form" onSubmit={verify} onInput={() => setError("")} aria-busy={busy}>
-			<p>Choose a .linkvault file and enter the passphrase used when you saved it. Check the item counts before restoring.</p>
+			<p>{useRecovery
+				? "Enter the recovery key active when you made this backup. Choose a new passphrase for the restored vault."
+				: "Choose a .linkvault file and enter the passphrase used when you saved it. Check the item counts before restoring."}</p>
 			<fieldset disabled={busy}>
 				<label>Backup file
 					<input data-focus type="file" name="backup" accept=".linkvault" required />
 				</label>
-				<PassphraseField name="backupPassphrase" label="Backup passphrase" />
+				{useRecovery ? <>
+					<PassphraseField name="recoveryKey" label="Recovery key" recovery />
+					<NewPassphraseFields />
+				</> : <PassphraseField name="backupPassphrase" label="Backup passphrase" />}
+				<button type="button" className="recovery-link" onClick={() => {
+					setUseRecovery(!useRecovery);
+					setError("");
+				}}>{useRecovery ? "Use backup passphrase" : "Use recovery key"}</button>
 			</fieldset>
 			{error && <p className="error" role="alert">{error}</p>}
 			<div className="actions">

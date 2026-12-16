@@ -14,7 +14,9 @@ function hasText(value: unknown): value is string {
 export function isStoredVault(value: unknown): value is StoredVault {
 	if (!isObject(value)) return false;
 	const { wrappedVaultKey: key, encryptedVault: data } = value;
-	return isObject(key) && key.version === 1
+	return (value.recoveryWrap === undefined ||
+			(value.recoveryWrap instanceof ArrayBuffer && value.recoveryWrap.byteLength === 40))
+		&& isObject(key) && key.version === 1
 		&& key.salt instanceof Uint8Array && key.salt.byteLength === 16
 		&& key.wrappedKey instanceof ArrayBuffer && key.wrappedKey.byteLength === 40
 		&& isObject(data) && data.iv instanceof Uint8Array && data.iv.byteLength === 12

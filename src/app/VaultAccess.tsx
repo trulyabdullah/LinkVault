@@ -4,32 +4,40 @@ import {
 	Monitor, RefreshCw, ShieldCheck,
 } from "lucide-react";
 import {
-	createLocalVault, MIN_PASSPHRASE_LENGTH, unlockLocalVault, type VaultSession,
+	createLocalVault, MIN_PASSPHRASE_LENGTH, prepareRecoveryKey, unlockLocalVault,
+	type PendingRecovery, type VaultSession,
 } from "../services/vaultSession";
 import { VaultConflictError } from "../services/vaultStorage";
 import { PassphraseField } from "./PassphraseField";
 import { RestoreDialog } from "./VaultBackups";
+import { PendingRecoveryDialog } from "./RecoveryKey";
+import { VaultSecurity } from "./VaultSecurity";
 import "./access.css";
 
 export type AccessScreen = "checking" | "create" | "locked" | "unavailable";
 
 type Props = {
 	mode: AccessScreen;
+	hasRecovery: boolean;
 	onOpen: (session: VaultSession) => void;
+	onUpdated: (session: VaultSession) => void;
 	onDemo: () => void;
 	onRetry: () => void;
 };
 
-export function VaultAccess({ mode, onOpen, onDemo, onRetry }: Props) {
+export function VaultAccess({ mode, hasRecovery, onOpen, onUpdated, onDemo, onRetry }: Props) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [restoring, setRestoring] = useState(false);
+	const [resetting, setResetting] = useState(false);
+	const [pending, setPending] = useState<PendingRecovery | null>(null);
 	const creating = mode === "create";
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (busy) return;
-		const fields = new FormData(event.currentTarget);
+		const form = event.currentTarget;
+		const fields = new FormData(form);
 		const passphrase = String(fields.get("passphrase") ?? "");
 		if (creating && passphrase.trim().length < MIN_PASSPHRASE_LENGTH) {
 			return setError("Use at least " + MIN_PASSPHRASE_LENGTH + " characters, excluding spaces at either end.");
@@ -40,8 +48,15 @@ export function VaultAccess({ mode, onOpen, onDemo, onRetry }: Props) {
 		setBusy(true);
 		setError("");
 		try {
-			const session = creating ? await createLocalVault(passphrase) : await unlockLocalVault(passphrase);
-			onOpen(session);
+			if (creating && fields.has("enableRecovery")) {
+				setPending(await prepareRecoveryKey(null, passphrase));
+				form.reset();
+				setBusy(false);
+			} else if (creating) {
+				onUpdated(await createLocalVault(passphrase));
+			} else {
+				onOpen(await unlockLocalVault(passphrase));
+			}
 		} catch (reason) {
 			if (reason instanceof VaultConflictError) setError(reason.message);
 			else setError(creating
@@ -80,7 +95,13 @@ export function VaultAccess({ mode, onOpen, onDemo, onRetry }: Props) {
 					<form onSubmit={submit} aria-busy={busy} onInput={() => setError("")}>
 						<fieldset disabled={busy}>
 							<PassphraseField label="Passphrase" name="passphrase" creating={creating} />
-							{creating && <PassphraseField label="Confirm passphrase" name="confirmation" creating />}
+							{creating && <>
+								<PassphraseField label="Confirm passphrase" name="confirmation" creating />
+								<label className="key-check">
+									<input name="enableRecovery" type="checkbox" defaultChecked />
+									Set up a recovery key
+								</label>
+							</>}
 						</fieldset>
 						{error && <p role="alert" className="error">{error}</p>}
 						<button disabled={busy} className="primary" type="submit">
@@ -88,9 +109,12 @@ export function VaultAccess({ mode, onOpen, onDemo, onRetry }: Props) {
 								: <>{creating ? "Create vault" : "Unlock vault"}<ArrowRight size={18} /></>}
 						</button>
 					</form>
+					{!creating && hasRecovery && <button className="recovery-link" disabled={busy}
+						onClick={() => setResetting(true)}>Use recovery key</button>}
 					<p className="access-note"><LockKeyhole size={15} />{creating
-						? "Keep your passphrase safe. There’s no reset, and clearing this site’s data will erase your vault."
-						: "Your vault locks after 15 minutes of inactivity. To restore a backup, unlock first and open Local vault."}</p>
+						? "Only a saved recovery key can reset a forgotten passphrase. Back up your vault before clearing site data."
+						: hasRecovery ? "Your vault locks after 15 minutes of inactivity. Use your recovery key to reset a forgotten passphrase."
+							: "No recovery key is set up. Unlock with your passphrase to enable recovery in Local vault."}</p>
 				</>}
 				{mode !== "checking" && mode !== "locked" &&
 					<div className="access-demo">
@@ -99,6 +123,9 @@ export function VaultAccess({ mode, onOpen, onDemo, onRetry }: Props) {
 					</div>}
 			</div>
 		</section>
-		{restoring && <RestoreDialog current={null} onRestored={onOpen} close={() => setRestoring(false)} />}
+		{restoring && <RestoreDialog current={null} onRestored={onUpdated} close={() => setRestoring(false)} />}
+		{pending && <PendingRecoveryDialog pending={pending} confirmLabel="Finish setup"
+			onActivated={onUpdated} close={() => setPending(null)} />}
+		{resetting && <VaultSecurity mode="reset" current={null} onUpdated={onUpdated} close={() => setResetting(false)} />}
 	</main>;
 }

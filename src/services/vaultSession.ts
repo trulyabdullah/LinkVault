@@ -50,7 +50,7 @@ export async function unlockSnapshot(snapshot: StoredVault, passphrase: string):
 	return openWithKey(snapshot, vaultKey);
 }
 
-async function openWithKey(snapshot: StoredVault, vaultKey: CryptoKey): Promise<VaultSession> {
+export async function openWithKey(snapshot: StoredVault, vaultKey: CryptoKey): Promise<VaultSession> {
 	const vault = await decryptVault(snapshot.encryptedVault, vaultKey, snapshot.recoveryWrap);
 	if (!isVault(vault)) throw new Error("Invalid vault contents.");
 	return { vault, vaultKey, snapshot };

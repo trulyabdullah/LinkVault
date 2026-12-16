@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { once } from "node:events";
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const field = (page, label) => page.getByLabel(label, { exact: true });
@@ -22,8 +22,10 @@ async function settings(page, cloud = true) {
 }
 
 async function unlock(page, value = phrase, cloud = true) {
+	const submit = button(page, cloud ? "Unlock cloud vault" : "Unlock vault");
+	await submit.waitFor();
 	await field(page, "Passphrase").fill(value);
-	await button(page, cloud ? "Unlock cloud vault" : "Unlock vault").click();
+	await submit.click();
 }
 
 async function create(page, cloud = false) {
@@ -117,6 +119,7 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		assert.equal(row, null);
 		await settings(first, false);
 		await button(first, "Copy to cloud").click();
+		laptop.dropResponse = true;
 		await button(first, "Upload and switch").click();
 		await button(first, "Unlock cloud vault").waitFor();
 		assert.equal(row.revision, 1);
@@ -138,6 +141,8 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		await screenshot(second, "phone-synced");
 		assert.ok(await second.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 		const initialReads = downloads;
+		await button(second, "Edit " + title).click();
+		await field(second, "Title").fill("Phone draft");
 		await button(first, "Favorite " + title).click();
 		await first.locator("article .star[aria-pressed=true]").waitFor();
 		await synced(first);
@@ -146,12 +151,13 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		await button(first, "Unlock cloud vault").waitFor();
 		await unlock(first);
 		await synced(first);
+		await second.evaluate(() => window.dispatchEvent(new Event("online")));
+		await second.locator(".sync-badge.newer").waitFor();
+		assert.equal(await field(second, "Title").inputValue(), "Phone draft");
 		assert.equal(downloads, initialReads);
 		console.log("Verified opt-in upload, encrypted bytes, second-device unlock, automatic updates and cache reuse.");
 
 		// The phone has an older revision. It must retain its local draft.
-		await button(second, "Edit " + title).click();
-		await field(second, "Title").fill("Phone draft");
 		await button(second, "Save changes").click();
 		await button(second, "Resolve").waitFor();
 		assert.equal(row.revision, 2);
@@ -161,6 +167,14 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		await button(second, "Edit Phone draft").waitFor();
 		await button(second, "Resolve").click();
 		await screenshot(second, "cloud-conflict");
+		const savingDraft = second.waitForEvent("download");
+		await button(second, "Download backup").click();
+		const draft = await readFile(await (await savingDraft).path());
+		assert.ok(!draft.includes("Phone draft"));
+		assert.ok(!draft.equals(Buffer.from(row.encrypted_snapshot.slice(2), "hex")));
+		await button(second, "Keep both").click();
+		await button(second, "Edit Phone draft").waitFor();
+		await button(second, "Resolve").click();
 		await field(second, "Cloud passphrase").fill("incorrect phrase");
 		await button(second, "Use cloud version").click();
 		await second.getByRole("dialog").getByRole("alert").waitFor();
@@ -171,6 +185,9 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		assert.equal(row.revision, 2);
 
 		phone.offline = true;
+		await second.reload();
+		await unlock(second);
+		await button(second, "Cloud sync · Offline").waitFor();
 		await button(second, "Favorite " + title).click();
 		await button(second, "Cloud sync · Sync pending").waitFor();
 		assert.equal(row.revision, 2);
@@ -183,6 +200,9 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		await second.evaluate(() => window.dispatchEvent(new Event("online")));
 		await synced(second);
 		assert.equal(row.revision, 3);
+		await first.evaluate(() => window.dispatchEvent(new Event("online")));
+		await first.locator("article .star[aria-pressed=false]").waitFor();
+		await synced(first);
 		phone.dropResponse = true;
 		await button(second, "Favorite " + title).click();
 		await button(second, "Cloud sync · Sync pending").waitFor();
@@ -198,10 +218,11 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		await field(second, "Current passphrase").fill(phrase);
 		await field(second, "New passphrase").fill(replacement);
 		await field(second, "Confirm new passphrase").fill(replacement);
+		phone.dropResponse = true;
 		await button(second, "Change passphrase").click();
 		await second.getByText("Passphrase changed", { exact: true }).waitFor();
 		assert.equal(row.revision, 5);
-		await first.reload();
+		await first.evaluate(() => window.dispatchEvent(new Event("online")));
 		await button(first, "Unlock cloud vault").waitFor();
 		await unlock(first);
 		await first.locator("form").getByRole("alert").waitFor();
@@ -228,14 +249,70 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		await unlock(fresh.page, replacement);
 		await synced(fresh.page);
 		await button(fresh.page, "Edit " + title).waitFor();
+		for (const context of contexts.splice(0)) await context.close();
 		row = null;
 		const empty = await device(375);
+		empty.offline = true;
 		await button(empty.page, "Cloud vault").click();
+		await button(empty.page, "Try again").waitFor();
+		assert.equal(await button(empty.page, "Create cloud vault").count(), 0);
+		empty.offline = false;
+		await button(empty.page, "Try again").click();
 		await create(empty.page, true);
 		await synced(empty.page);
 		assert.equal(row.revision, 1);
+		console.log("Verified automatic refresh, remote lock on passphrase change, separate local vault, duplicate protection and fresh creation.");
+
+		await settings(empty.page);
+		await button(empty.page, "Recovery key").click();
+		await field(empty.page, "Current passphrase").fill(phrase);
+		await button(empty.page, "Generate key").click();
+		const key = await empty.page.getByRole("dialog").locator("code").textContent();
+		await field(empty.page, "I saved my recovery key").check();
+		await button(empty.page, "Activate key").click();
+		await empty.page.getByRole("dialog").waitFor({ state: "hidden" });
+		assert.equal(row.revision, 2);
+		assert.ok(!Buffer.from(row.encrypted_snapshot.slice(2), "hex").includes(key));
+		await settings(empty.page);
+		const downloading = empty.page.waitForEvent("download");
+		await button(empty.page, "Download backup").click();
+		const file = await downloading;
+		const buffer = await readFile(await file.path());
+		assert.deepEqual(buffer, Buffer.from(row.encrypted_snapshot.slice(2), "hex"));
+		await button(empty.page, "Close dialog").click();
+		const other = (await device(1100)).page;
+		await button(other, "Cloud vault").click();
+		await button(other, "Use recovery key").click();
+		await field(other, "Recovery key").fill(key);
+		await field(other, "New passphrase").fill(replacement);
+		await field(other, "Confirm new passphrase").fill(replacement);
+		await button(other, "Continue").click();
+		assert.ok(await other.getByRole("dialog").locator("code").textContent() !== key);
+		await field(other, "I saved my recovery key").check();
+		await button(other, "Reset passphrase").click();
+		await synced(other);
+		assert.equal(row.revision, 3);
+		await empty.page.reload();
+		await unlock(empty.page, replacement);
+		await synced(empty.page);
+		await settings(other);
+		await button(other, "Restore backup").click();
+		await field(other, "Backup file").setInputFiles({
+			name: file.suggestedFilename(), mimeType: "application/octet-stream", buffer,
+		});
+		await field(other, "Backup passphrase").fill(phrase);
+		await button(other, "Verify backup").click();
+		await button(other, "Replace vault").waitFor();
+		assert.equal(row.revision, 3);
+		await button(other, "Replace vault").click();
+		await other.getByRole("dialog").waitFor({ state: "hidden" });
+		assert.equal(row.revision, 4);
+		assert.deepEqual(Buffer.from(row.encrypted_snapshot.slice(2), "hex"), buffer);
+		await empty.page.reload();
+		await unlock(empty.page, phrase);
+		await synced(empty.page);
 		assert.deepEqual(errors, []);
-		console.log("Verified cloud passphrase change, separate local vault, duplicate protection, invalid responses and fresh creation.");
+		console.log("Verified cloud recovery enrollment, reset, encrypted export and confirmed restore across devices.");
 	} finally {
 		for (const context of contexts) await context.close();
 	}

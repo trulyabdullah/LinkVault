@@ -1,12 +1,12 @@
 import {
-	CloudVaultError, cloudErrorMessage, createCloudVault, getCloudRevision, getCloudVault, updateCloudVault,
+	CloudVaultError, cloudErrorMessage, commitCloudSnapshot, getCloudRevision, getCloudVault, updateCloudVault,
 	type CloudRevision,
 } from "./cloudVault.ts";
 import {
-	loadCachedVault, matchesSnapshot, saveCachedVault, VaultConflictError,
+	loadCachedVault, matchesSnapshot, sameCredentials, saveCachedVault, VaultConflictError,
 	type CachedVault, type StoredVault, type VaultStore,
 } from "./vaultStorage.ts";
-import { unlockSnapshot } from "./vaultSession.ts";
+import { openWithKey, unlockSnapshot, type VaultSession } from "./vaultSession.ts";
 
 export type SyncStatus = {
 	state: "ready" | "synced" | "syncing" | "pending" | "offline" | "newer" | "conflict" | "error";
@@ -18,8 +18,9 @@ export type SyncStatus = {
 
 export const initialSync: SyncStatus = { state: "ready", pending: false, message: "" };
 
-const newer = "A newer version is available. Lock and reopen to load it.";
-const conflict = "Both copies changed. Your edits are saved on this device. Review the two copies before continuing.";
+const newer = "Another device saved a newer version. Checking for updates…";
+const conflict = "Both copies changed. Your unsynced edits are safe on this device.";
+const missing = "The cloud copy is missing or older than this device. Your saved copy has been kept.";
 
 // One instance belongs to one account and never receives a passphrase during sync.
 // Only encrypted snapshots and non-secret sync metadata enter IndexedDB.
@@ -28,7 +29,7 @@ export class CloudStore implements VaultStore {
 	private notify: (status: SyncStatus) => void;
 	private current: CachedVault | null = null;
 	private cached: CachedVault | null = null;
-	private loading?: Promise<StoredVault | undefined>;
+	private loading: Promise<StoredVault | undefined> | undefined;
 	private queue = Promise.resolve();
 	private status = initialSync;
 	private timer: ReturnType<typeof setTimeout> | undefined;
@@ -56,13 +57,15 @@ export class CloudStore implements VaultStore {
 	}
 
 	load() {
-		if (!this.loading) this.loading = this.initialize();
-		return this.loading.then(() => this.current?.snapshot);
+		// A locked tab can sit open while another device changes credentials.
+		// Share concurrent reads, then recheck the revision at unlock time.
+		this.loading ??= this.initialize().finally(() => { this.loading = undefined; });
+		return this.loading;
 	}
 
 	private async initialize() {
-		const cached = await loadCachedVault(this.ownerId);
-		this.cached = this.current = cached;
+		if (!this.current) this.cached = this.current = await loadCachedVault(this.ownerId);
+		const cached = this.current;
 		if (cached?.pending) {
 			this.report("pending", "This device has changes waiting to sync.");
 			return cached.snapshot;
@@ -75,14 +78,14 @@ export class CloudStore implements VaultStore {
 					this.report("synced");
 					return cached.snapshot;
 				}
-				if (!head || head.revision < cached.revision) throw new CloudVaultError("invalid",
-					"The cloud copy is missing or older than this device. Your saved copy has been kept.");
+				if (!head || head.revision < cached.revision) throw new CloudVaultError("invalid", missing);
 			}
 			const remote = await getCloudVault(this.ownerId);
 			if (!remote) {
-				if (cached) throw new CloudVaultError("invalid", "Cloud copy missing. Your saved copy has been kept.");
+				if (cached) throw new CloudVaultError("invalid", missing);
 				return undefined;
 			}
+			if (cached && remote.revision < cached.revision) throw new CloudVaultError("invalid", missing);
 			this.current = { ...remote, pending: false };
 			this.report("synced");
 			return remote.snapshot;
@@ -112,6 +115,7 @@ export class CloudStore implements VaultStore {
 
 	save(snapshot: StoredVault, expected: StoredVault | null, edit = false) {
 		return this.run(async () => {
+			if (this.status.state === "error") throw new VaultConflictError();
 			if (!matchesSnapshot(this.current?.snapshot, expected)) throw new VaultConflictError();
 			if (edit && this.current) {
 				await this.cache({ ...this.current, snapshot, pending: true });
@@ -127,9 +131,7 @@ export class CloudStore implements VaultStore {
 			if (this.current?.pending) await this.flush();
 			let result: CloudRevision;
 			try {
-				result = this.current
-					? await updateCloudVault(this.ownerId, snapshot, this.current.revision)
-					: await createCloudVault(this.ownerId, snapshot);
+				result = await commitCloudSnapshot(this.ownerId, snapshot, this.current?.revision ?? null);
 			} catch (error) {
 				if (error instanceof CloudVaultError && error.kind === "conflict") this.report("newer", newer);
 				throw error;
@@ -174,22 +176,50 @@ export class CloudStore implements VaultStore {
 		}
 	}
 
-	sync() {
+	async sync() {
 		clearTimeout(this.timer);
-		return this.run(async () => {
-			if (!this.current || this.status.state === "conflict" || this.status.state === "error") return;
-			if (this.current.pending) {
-				await this.flush().catch(() => { /* flush has already reported the failure */ });
-				return;
+		const copy = this.current;
+		if (!copy || this.status.state === "conflict" || this.status.state === "error") return;
+		if (copy.pending) {
+			await this.run(() => this.flush()).catch(() => { /* flush has already reported the failure */ });
+			return;
+		}
+		// Don't block a local edit on a background metadata read.
+		try {
+			const head = await getCloudRevision(this.ownerId);
+			if (copy !== this.current) return;
+			if (!head || head.revision < copy.revision) this.report("error", missing);
+			else if (head.revision > copy.revision) this.report("newer", newer);
+			else this.report("synced");
+		} catch (error) {
+			if (copy === this.current) this.report("offline", cloudErrorMessage(error));
+		}
+	}
+
+	// Decrypt and validate outside the write queue. Opening a form or starting an
+	// edit during the download cancels adoption of the remote version.
+	async pull(session: VaultSession, signal: AbortSignal): Promise<VaultSession | "lock" | null> {
+		const copy = this.current;
+		if (!copy || copy.pending || !matchesSnapshot(session.snapshot, copy.snapshot)) return null;
+		try {
+			const remote = await getCloudVault(this.ownerId);
+			if (signal.aborted || this.current !== copy) return null;
+			if (!remote || remote.revision <= copy.revision) throw new CloudVaultError("invalid", missing);
+			if (!sameCredentials(remote.snapshot, session.snapshot)) return "lock";
+			const verified = await openWithKey(remote.snapshot, session.vaultKey);
+			return await this.run(async () => {
+				if (signal.aborted || this.current !== copy) return null;
+				await this.cache({ ...remote, pending: false });
+				this.report("synced");
+				return verified;
+			});
+		} catch (error) {
+			if (!signal.aborted && this.current === copy) {
+				if (error instanceof CloudVaultError && error.kind === "connection") this.report("offline", error.message);
+				else this.report("error", "Couldn’t verify the new cloud copy. Your saved copy is intact. Download a backup before reloading.");
 			}
-			try {
-				const head = await getCloudRevision(this.ownerId);
-				if (!head || head.revision !== this.current.revision) this.report("newer", newer);
-				else this.report("synced");
-			} catch (error) {
-				this.report("offline", cloudErrorMessage(error));
-			}
-		});
+			return null;
+		}
 	}
 
 	// Only called after explicit confirmation. A wrong passphrase, invalid
@@ -197,7 +227,7 @@ export class CloudStore implements VaultStore {
 	useCloudVersion(passphrase: string) {
 		return this.run(async () => {
 			const remote = await getCloudVault(this.ownerId);
-			if (!remote) throw new CloudVaultError("invalid", "No cloud version found.");
+			if (!remote || !this.current || remote.revision < this.current.revision) throw new CloudVaultError("invalid", missing);
 			const session = await unlockSnapshot(remote.snapshot, passphrase);
 			await this.cache({ ...remote, pending: false });
 			this.report("synced");

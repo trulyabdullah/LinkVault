@@ -1,6 +1,6 @@
 import { getAccountClient } from "./account.ts";
 import { createVaultBackup, readVaultBackup } from "./vaultBackup.ts";
-import type { StoredVault } from "./vaultStorage.ts";
+import { matchesSnapshot, type StoredVault } from "./vaultStorage.ts";
 
 export type CloudRevision = {
 	revision: number;
@@ -106,7 +106,9 @@ export async function createCloudVault(ownerId: string, snapshot: StoredVault): 
 		.setHeader("Authorization", authorization).abortSignal(AbortSignal.timeout(20000)).maybeSingle();
 	checkError(error, status);
 	if (!data) throw conflict();
-	return readRevision(data, ownerId);
+	const result = readRevision(data, ownerId);
+	if (result.revision !== 1) throw invalid();
+	return result;
 }
 
 export async function updateCloudVault(
@@ -124,4 +126,29 @@ export async function updateCloudVault(
 	const result = readRevision(data, ownerId);
 	if (result.revision !== expectedRevision + 1) throw invalid();
 	return result;
+}
+
+// Creation, restores and credential changes have no offline queue. If the
+// acknowledgement was lost, verify the exact write before reporting success.
+export async function commitCloudSnapshot(
+	ownerId: string, snapshot: StoredVault, expectedRevision: number | null,
+): Promise<CloudRevision> {
+	try {
+		return expectedRevision === null
+			? await createCloudVault(ownerId, snapshot)
+			: await updateCloudVault(ownerId, snapshot, expectedRevision);
+	} catch (error) {
+		if (!(error instanceof CloudVaultError) || error.kind !== "connection") throw error;
+		let latest;
+		try {
+			latest = await getCloudVault(ownerId);
+		} catch {
+			throw new CloudVaultError("connection", "Couldn’t confirm the save. Keep both old and new credentials. Reconnect and reopen the cloud vault to check before retrying.");
+		}
+		if (latest && latest.revision === (expectedRevision ?? 0) + 1 && matchesSnapshot(latest.snapshot, snapshot)) {
+			return { revision: latest.revision, updatedAt: latest.updatedAt };
+		}
+		if ((latest?.revision ?? null) !== expectedRevision) throw conflict();
+		throw error;
+	}
 }

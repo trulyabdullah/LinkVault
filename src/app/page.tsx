@@ -118,6 +118,17 @@ function VaultView({ account, lock, cloudOwner, switchVault }: WorkspaceProps & 
 		open(session);
 	}
 
+	const pullLatest = useCallback(async (signal: AbortSignal) => {
+		if (!cloud || screen.kind !== "open") return;
+		const result = await cloud.pull(screen.session, signal);
+		if (result === "lock") {
+			if (!signal.aborted) lock();
+		} else if (result) {
+			setScreen(current => current === screen ? { kind: "open", session: result } : current);
+			return result.vault;
+		}
+	}, [cloud, screen, lock]);
+
 	useEffect(() => {
 		// Setup, recovery and restore can also hold a decrypted session before confirmation.
 		if (screen.kind === "checking" || screen.kind === "demo" || screen.kind === "unavailable") return;
@@ -158,6 +169,7 @@ function VaultView({ account, lock, cloudOwner, switchVault }: WorkspaceProps & 
 				account,
 				cloud,
 				status,
+				pullLatest,
 				switchVault,
 				snapshot: screen.session.snapshot,
 				onUpdated: credentialsChanged,

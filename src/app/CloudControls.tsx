@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { CloudCheck, CloudOff, CloudUpload, RefreshCw, TriangleAlert } from "lucide-react";
-import { CloudVaultError, cloudErrorMessage, createCloudVault } from "../services/cloudVault";
+import { CloudVaultError, cloudErrorMessage, commitCloudSnapshot } from "../services/cloudVault";
 import type { CloudStore, SyncStatus } from "../services/cloudStore";
 import { loadVault, matchesSnapshot, VaultConflictError, type StoredVault } from "../services/vaultStorage";
 import type { VaultSession } from "../services/vaultSession";
@@ -26,7 +26,7 @@ export function CopyToCloud({ identity, snapshot, openCloud, close }: CopyProps)
 		setError("");
 		try {
 			if (!matchesSnapshot(await loadVault(), snapshot)) throw new VaultConflictError();
-			await createCloudVault(identity.id, snapshot);
+			await commitCloudSnapshot(identity.id, snapshot, null);
 			openCloud();
 		} catch (reason) {
 			if (reason instanceof CloudVaultError && reason.kind === "conflict") setExists(true);

@@ -23,17 +23,21 @@ function sameBytes(left: Uint8Array, right: Uint8Array) {
 	return left.length === right.length && left.every((byte, index) => byte === right[index]);
 }
 
-export function matchesSnapshot(current: unknown, expected: StoredVault | null) {
-	if (expected === null) return current === undefined;
-	if (!isStoredVault(current)) return false;
+export function sameCredentials(current: StoredVault, expected: StoredVault) {
 	if (current.recoveryWrap || expected.recoveryWrap) {
 		if (!current.recoveryWrap || !expected.recoveryWrap ||
 			!sameBytes(new Uint8Array(current.recoveryWrap), new Uint8Array(expected.recoveryWrap))) return false;
 	}
-	const { encryptedVault, wrappedVaultKey } = current;
+	const { wrappedVaultKey } = current;
+	return sameBytes(wrappedVaultKey.salt, expected.wrappedVaultKey.salt)
+		&& sameBytes(new Uint8Array(wrappedVaultKey.wrappedKey), new Uint8Array(expected.wrappedVaultKey.wrappedKey));
+}
+
+export function matchesSnapshot(current: unknown, expected: StoredVault | null) {
+	if (expected === null) return current === undefined;
+	if (!isStoredVault(current) || !sameCredentials(current, expected)) return false;
+	const { encryptedVault } = current;
 	return sameBytes(encryptedVault.iv, expected.encryptedVault.iv)
-		&& sameBytes(wrappedVaultKey.salt, expected.wrappedVaultKey.salt)
-		&& sameBytes(new Uint8Array(wrappedVaultKey.wrappedKey), new Uint8Array(expected.wrappedVaultKey.wrappedKey))
 		&& sameBytes(new Uint8Array(encryptedVault.ciphertext), new Uint8Array(expected.encryptedVault.ciphertext));
 }
 
@@ -164,6 +168,9 @@ export async function loadCachedVault(ownerId: string): Promise<CachedVault | nu
 
 export function saveCachedVault(ownerId: string, next: CachedVault, expected: CachedVault | null) {
 	return writeRecord("cloud:" + ownerId, next, previous => {
+		// Another tab may have already verified and cached this exact revision.
+		if (!next.pending && isCachedVault(previous) && !previous.pending && previous.revision === next.revision
+			&& matchesSnapshot(previous.snapshot, next.snapshot)) return true;
 		if (!expected) return previous === undefined;
 		return isCachedVault(previous) && previous.revision === expected.revision
 			&& previous.pending === expected.pending && matchesSnapshot(previous.snapshot, expected.snapshot);

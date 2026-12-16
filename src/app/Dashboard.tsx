@@ -28,6 +28,7 @@ type DashboardProps = {
 		account: ReturnType<typeof useAccount>;
 		cloud: CloudStore | null;
 		status: SyncStatus;
+		pullLatest: (signal: AbortSignal) => Promise<Vault | undefined>;
 		switchVault: (cloud: boolean) => void;
 		snapshot: VaultSession["snapshot"];
 		onUpdated: (session: VaultSession) => void;
@@ -47,6 +48,19 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 	const [panel, setPanel] = useState<Panel | null>(null);
 	const [notice, setNotice] = useState<{ text: string; undo: Vault | null } | null>(null);
 	const search = useRef<HTMLInputElement>(null);
+	const pullLatest = local?.pullLatest;
+	const readyForUpdate = local?.status.state === "newer" && !saving && !notice?.undo && (!panel || panel.kind === "sync");
+
+	useEffect(() => {
+		if (!pullLatest || !readyForUpdate) return;
+		const controller = new AbortController();
+		void pullLatest(controller.signal).then(next => {
+			if (!next || controller.signal.aborted) return;
+			setSelection(old => old.kind === "view" || next[old.kind].some(item => item.id === old.id) ? old : all);
+			setNotice({ text: "Updated from the cloud", undo: null });
+		});
+		return () => controller.abort();
+	}, [readyForUpdate, pullLatest]);
 
 	useEffect(() => {
 		if (!saving || demo) return;

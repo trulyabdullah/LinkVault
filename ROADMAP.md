@@ -8,21 +8,35 @@ Run `npm run dev` in this folder and open the local URL printed by Next.js. Use 
 
 **Try the local vault** — Save a public link with a tag and a note, mark it as a favorite, and refresh. Try a wrong passphrase, then enter the correct one and search for a word in your note. Clear the search and check Favorites. Use **Lock vault** when you finish.
 
-Your vault stays in this browser unless you download a backup. There is no cloud sync. Clearing site data removes the local copy. Use practice links while the security design is under review.
+Signing in leaves your local vault in this browser. Clearing site data removes the local copy and any unsynced changes. Use practice links while the security design is under review.
+
+### Sync between devices
+
+1. Sign in with Google. To copy an existing vault, open **This browser**, unlock it and choose **Local vault** → **Copy to cloud** → **Upload and switch**. This creates a separate encrypted vault for your account. The original stays in this browser and keeps its own passphrase and recovery settings. If you already have a cloud vault, the upload stops.
+2. To start fresh instead, select **Cloud vault** on the sign-in screen. An account without a cloud vault can create one or restore an encrypted backup.
+3. On the second device, sign in to the same account, select **Cloud vault** and enter the vault passphrase. Google sign-in alone cannot decrypt the bookmarks.
+
+The sync icon shows the current status. Edits are encrypted and saved in IndexedDB immediately. After a short pause, LinkVault uploads one encrypted snapshot. While the open dashboard is visible it checks the revision every minute, when the tab becomes visible and when the connection returns. It downloads changed copies and waits for open forms and Undo to finish before applying them. You can also select **Sync now**.
+
+If the connection drops, ordinary edits stay on this device until they sync. Keep the browser data and reopen the same account if you close the tab. Offline access requires the app to be loaded, a signed-in session and a cached copy. Signing out locks the vault and leaves the account’s encrypted cache on this device. Creation, credential changes and restores need a connection.
+
+If both devices edited the same revision, choose **Resolve**. **Keep both** leaves the conflict open. Download the local encrypted backup before choosing **Use cloud version**. Enter the cloud passphrase to replace the unsynced copy on this device. Conflicting edits are never merged automatically.
+
+For a new Supabase project, enable Google sign-in and allow the app’s exact redirect URL. Run [the vault migration](supabase/migrations/202612160001_create_vaults.sql) once on a fresh database. Copy [.env.example](.env.example) to `.env.local` and fill in only the project URL and publishable key. Restart the dev server or rebuild the static export after changes. Never put a Google client secret or a Supabase service key in the public app.
 
 ### Passphrase and recovery
 
-- **Local vault** → **Change passphrase** asks for the current passphrase and a new one twice. The active recovery key stays valid.
-- New vaults offer a recovery key by default. To enable recovery later, replace a lost key or turn it off, open **Local vault** → **Recovery key** and enter the current passphrase.
+- Open **Local vault** or **Cloud vault** in the sidebar. **Change passphrase** asks for the current passphrase and a new one twice. The active recovery key stays valid.
+- New vaults offer a recovery key by default. To enable recovery later, replace a lost key or turn it off, choose **Recovery key** and enter the current passphrase.
 - Save the displayed key separately from your vault and backups. The downloaded text file contains the secret in plain text. Anyone with the key and a matching vault can read the contents. LinkVault cannot show the key again. A new key takes effect only after you confirm that you saved it.
-- If you forget the passphrase, choose **Use recovery key** on the unlock screen. Enter the active key, set a new passphrase and save the replacement key. Confirming replaces both credentials for this browser. Without either credential, a locked vault cannot be opened.
+- If you forget the passphrase, choose **Use recovery key** on the unlock screen. Enter the active key, set a new passphrase and save the replacement key. Confirming replaces both credentials for the selected vault. Without either credential, a locked vault cannot be opened.
 - Download a fresh backup after changing credentials. Earlier files still use the credentials they had when saved. Keep any old keys you still need for those files separate from the backups. A recovery key alone cannot recreate deleted bookmarks.
 
 ### Back up and restore
 
-1. In the sidebar, choose **Local vault** → **Download backup**. On a phone, open the navigation menu first. Save the encrypted `.linkvault` file somewhere separate from this browser. The file contains the version open in that tab. Download a new copy after important edits.
+1. In the sidebar, open **Local vault** or **Cloud vault** and choose **Download backup**. On a phone, open the navigation menu first. Save the encrypted `.linkvault` file somewhere separate from this browser. The file contains the version open in that tab. Download a new copy after important edits.
 2. In a fresh browser profile, choose **Restore backup** on the create screen. Select the file and enter the passphrase used when it was downloaded. If recovery was enabled at the time, you can also select **Use recovery key**, enter the matching key and set a new passphrase. Choose **Verify backup**, check the counts, save any replacement key and select **Restore vault**.
-3. To replace an existing vault, unlock it and use **Local vault** → **Restore backup**. Download your current vault first if you want to keep its changes. **Replace vault** overwrites the whole local copy. A passphrase-based restore brings back the file’s original credentials.
+3. To replace an existing vault, unlock it and use **Restore backup** in its settings. Download your current vault first if you want to keep its changes. **Replace vault** overwrites the entire selected vault. For a cloud vault this affects all synced devices. A passphrase-based restore brings back the file’s original credentials.
 
 If you cannot unlock the current browser’s vault, restore a known-good backup in a separate browser profile to preserve the local copy.
 
@@ -32,6 +46,7 @@ Work through one visible behavior at a time. Predict the result, run the example
 2. Read [the first lesson](docs/first-save.md) alongside [saveBookmark](src/services/bookmarkService.ts).
 3. Run `npm test` and `npm run typecheck`. On Windows, use `npm.cmd` in place of `npm` if PowerShell blocks the npm script.
 4. Run `node checks/vaultStorage.js` to test in-memory IndexedDB and `node checks/vaultBackup.js` to check the file format. To test the actual site, run `npm run build` followed by `node checks/browser.js`. The browser check launches installed Chrome in isolated profiles and serves the static export on a temporary loopback port. For Edge, set `BROWSER_CHANNEL` to `msedge`.
+5. Run `npm run test:cloud` for the browser tests with simulated Google sign-in and cloud storage. It builds with fictional settings, tests isolated devices, then rebuilds with the usual settings. If you interrupt it, run `npm run build` before deploying. The separate `npm test` suite runs the SQL migration in a temporary local Postgres database.
 
 ## Follow one edit through the code
 
@@ -110,9 +125,9 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 
 ### 6. Add accounts and encrypted sync
 
-- [ ] Start with [Google sign-in through Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-google). First sign-in creates an account. Handle sign-out, session expiry, switching accounts, and explicit import of a local vault.
-- [ ] Use one encrypted snapshot per account initially. Store an owner ID, revision, encrypted payload, protected key material and required format parameters. Isolate accounts using [Postgres row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security) on every operation.
-- [ ] Save only after edits, batch changes and check the expected revision atomically. Fetch only changed snapshots. If two devices edit concurrently, keep the local changes and surface a conflict instead of silently overwriting either copy. Plan smaller encrypted records if snapshots get expensive.
+- [x] Add [Google sign-in through Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), sign-out, session restoration, locking on account changes and explicit copying of a local vault.
+- [x] Store one encrypted snapshot per account. Keep the owner ID, revision and update time separate from the encrypted backup. Isolate accounts using [Postgres row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security).
+- [x] Batch edits, check the expected revision atomically and fetch changed snapshots. Keep offline edits and surface a conflict if both copies change.
 - [ ] Add account deletion with fresh authentication, explicit confirmation and an optional encrypted export. A [server-side function](https://supabase.com/docs/reference/javascript/auth-admin-deleteuser) verifies the caller and deletes that account and its vault. Keep admin credentials off the client. Clear local state and disclose backup retention and offline-device limits.
 
 **Checkpoint** — Unlock the same account on two devices. Test concurrent writes, denied access between two users, sign-out and deletion. Learn authentication, authorization and conflict handling.

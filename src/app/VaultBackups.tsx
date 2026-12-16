@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { CheckCircle2, Download, FileUp, LoaderCircle } from "lucide-react";
 import { BackupFormatError, createVaultBackup } from "../services/vaultBackup";
 import { NoRecoveryKeyError, prepareVaultRestore, type VaultSession } from "../services/vaultSession";
-import { VaultConflictError, type StoredVault } from "../services/vaultStorage";
+import { localStore, VaultConflictError, type StoredVault, type VaultStore } from "../services/vaultStorage";
+import { CloudVaultError } from "../services/cloudVault";
 import { Dialog } from "./dialogs";
 import { newPassphraseError, NewPassphraseFields, PassphraseField } from "./PassphraseField";
 import { RecoveryKeyCard } from "./RecoveryKey";
@@ -32,6 +33,7 @@ export function DownloadBackup({ snapshot }: { snapshot: StoredVault }) {
 }
 
 type Props = {
+	store: VaultStore;
 	current: StoredVault | null;
 	close: () => void;
 	onRestored: (session: VaultSession) => void;
@@ -39,7 +41,7 @@ type Props = {
 
 type Preview = Awaited<ReturnType<typeof prepareVaultRestore>>;
 
-export function RestoreDialog({ current, close, onRestored }: Props) {
+export function RestoreDialog({ current, store, close, onRestored }: Props) {
 	const [preview, setPreview] = useState<Preview | null>(null);
 	const [useRecovery, setUseRecovery] = useState(false);
 	const [saved, setSaved] = useState(false);
@@ -62,7 +64,7 @@ export function RestoreDialog({ current, close, onRestored }: Props) {
 		setSaved(false);
 		setError("");
 		try {
-			setPreview(await prepareVaultRestore(file, passphrase, current, recoveryKey));
+			setPreview(await prepareVaultRestore(file, passphrase, current, recoveryKey, store));
 		} catch (reason) {
 			setError(reason instanceof BackupFormatError || reason instanceof NoRecoveryKeyError ? reason.message
 				: useRecovery ? "Couldn’t verify the backup. Check the original recovery key or try an undamaged copy."
@@ -80,7 +82,7 @@ export function RestoreDialog({ current, close, onRestored }: Props) {
 			const session = await preview.restore();
 			onRestored(session);
 		} catch (reason) {
-			setError(reason instanceof VaultConflictError ? reason.message
+			setError(reason instanceof CloudVaultError || reason instanceof VaultConflictError ? reason.message
 				: "Couldn’t save the backup. Check available browser storage and try again. No changes were made.");
 			setBusy(false);
 		}
@@ -95,10 +97,12 @@ export function RestoreDialog({ current, close, onRestored }: Props) {
 				<div><dt>Tags</dt><dd>{preview.tagCount}</dd></div>
 			</dl>
 			{current ? <>
-				<p className="backup-warning"><strong>This will replace your current vault.</strong> Links and edits missing
+				<p className="backup-warning"><strong>{store === localStore ? "This will replace your current vault."
+					: "This replaces the cloud vault on all devices."}</strong> Links and edits missing
 					from the backup will be lost. Download the current vault first if you want to keep it.</p>
 				<DownloadBackup snapshot={current} />
-			</> : <p>Restore these bookmarks, folders, tags and site rules in this browser.</p>}
+			</> : <p>{store === localStore ? "Restore these bookmarks, folders, tags and site rules in this browser."
+				: "Restore this encrypted backup into a new cloud vault for this account."}</p>}
 			{preview.recoveryKey ? <>
 				<p><strong>Save your new recovery key.</strong> Restoring activates your new passphrase and this key.
 					The original file keeps its old credentials.</p>

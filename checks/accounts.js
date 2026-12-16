@@ -74,6 +74,7 @@ export async function checkAccounts(browser, origin) {
 		assert.equal(page.url(), origin + "/");
 		await page.reload();
 		await page.getByText(user.email).waitFor();
+		const signedInState = await context.storageState();
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 		await page.getByLabel("Passphrase", { exact: true }).fill(phrase);
 		await page.getByLabel("Confirm passphrase", { exact: true }).fill(phrase);
@@ -94,6 +95,7 @@ export async function checkAccounts(browser, origin) {
 		assert.deepEqual(calls, ["/auth/v1/authorize", "/auth/v1/authorize", "/auth/v1/token", "/auth/v1/logout"]);
 		assert.deepEqual(errors, []);
 		console.log("Verified simulated Google cancellation, PKCE, session restoration, sign-out, cross-tab lock and local vault independence.");
+		return { signedInState, user, endpoint };
 	} finally {
 		await context.close();
 	}

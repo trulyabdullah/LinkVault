@@ -12,12 +12,13 @@ const groups = ["folders", "tags"] as const;
 type Props = {
 	vault: Vault;
 	demo: boolean;
+	cloud: boolean;
 	current: Selection;
 	choose: (selection: Selection) => void;
 	open: (panel: Panel) => void;
 };
 
-export function Sidebar({ vault, current, choose, open, demo }: Props) {
+export function Sidebar({ vault, current, choose, open, demo, cloud }: Props) {
 	return <nav className="sidebar" aria-label="Library">
 		<div className="logo"><span><Link2 size={25} strokeWidth={2.6} /></span>LinkVault</div>
 		<div className="nav-scroll">
@@ -55,7 +56,7 @@ export function Sidebar({ vault, current, choose, open, demo }: Props) {
 		</div>
 		<button className="session" onClick={() => open({ kind: "session" })}>
 			{demo ? <><Monitor size={19} /><span>Demo session<small>Resets on refresh</small></span></>
-				: <><ShieldCheck size={20} /><span>Local vault<small>Security &amp; backups</small></span></>}
+				: <><ShieldCheck size={20} /><span>{cloud ? "Cloud vault" : "Local vault"}<small>Security &amp; backups</small></span></>}
 			<Info size={16} />
 		</button>
 	</nav>;

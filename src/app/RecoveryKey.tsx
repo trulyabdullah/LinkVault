@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Copy, Download } from "lucide-react";
 import type { PendingRecovery, VaultSession } from "../services/vaultSession";
 import { VaultConflictError } from "../services/vaultStorage";
+import { CloudVaultError } from "../services/cloudVault";
 import { Dialog } from "./dialogs";
 import { downloadFile } from "./download";
 import "./security.css";
@@ -68,7 +69,7 @@ export function PendingRecoveryDialog({ pending, confirmLabel, onActivated, clos
 		try {
 			onActivated(await pending.activate());
 		} catch (reason) {
-			setError(reason instanceof VaultConflictError ? reason.message
+			setError(reason instanceof CloudVaultError || reason instanceof VaultConflictError ? reason.message
 				: "Couldn’t save this key. Check browser storage and try again. No changes were made.");
 			setBusy(false);
 		}

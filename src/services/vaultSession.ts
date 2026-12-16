@@ -4,7 +4,7 @@ import {
 } from "./keyWrapping.ts";
 import { readVaultBackup } from "./vaultBackup.ts";
 import { decryptVault, encryptVault } from "./vaultCrypto.ts";
-import { loadVault, saveVault, type StoredVault } from "./vaultStorage.ts";
+import { localStore, type StoredVault, type VaultStore } from "./vaultStorage.ts";
 import { isVault } from "./vaultValidation.ts";
 
 export const MIN_PASSPHRASE_LENGTH = 12;
@@ -28,22 +28,24 @@ async function protectWithPassphrase(vault: Vault, passphrase: string): Promise<
 	return { vault, vaultKey, snapshot: { wrappedVaultKey, encryptedVault } };
 }
 
-async function commitSession(session: VaultSession, expected: StoredVault | null) {
-	await saveVault(session.snapshot, expected);
+async function commitSession(session: VaultSession, expected: StoredVault | null, store: VaultStore) {
+	await store.save(session.snapshot, expected);
 	return session;
 }
 
-export async function createLocalVault(passphrase: string): Promise<VaultSession> {
-	return commitSession(await protectWithPassphrase(createVault(), passphrase), null);
+export async function createLocalVault(passphrase: string, store = localStore): Promise<VaultSession> {
+	return commitSession(await protectWithPassphrase(createVault(), passphrase), null, store);
 }
 
-export async function unlockLocalVault(passphrase: string): Promise<VaultSession> {
-	const snapshot = await loadVault();
-	if (!snapshot) throw new Error("No local vault found.");
-	return unlockSnapshot(snapshot, passphrase);
+export async function unlockLocalVault(passphrase: string, store = localStore): Promise<VaultSession> {
+	const snapshot = await store.load();
+	if (!snapshot) throw new Error("No saved vault found.");
+	const session = await unlockSnapshot(snapshot, passphrase);
+	await store.verified?.(snapshot);
+	return session;
 }
 
-async function unlockSnapshot(snapshot: StoredVault, passphrase: string): Promise<VaultSession> {
+export async function unlockSnapshot(snapshot: StoredVault, passphrase: string): Promise<VaultSession> {
 	const vaultKey = await unlockVaultKey(passphrase, snapshot.wrappedVaultKey);
 	return openWithKey(snapshot, vaultKey);
 }
@@ -54,13 +56,15 @@ async function openWithKey(snapshot: StoredVault, vaultKey: CryptoKey): Promise<
 	return { vault, vaultKey, snapshot };
 }
 
-export async function changeMasterPassphrase(snapshot: StoredVault, currentPassphrase: string, newPassphrase: string) {
+export async function changeMasterPassphrase(
+	snapshot: StoredVault, currentPassphrase: string, newPassphrase: string, store = localStore,
+) {
 	checkPassphrase(newPassphrase);
 	if (currentPassphrase === newPassphrase) throw new Error("Choose a different passphrase.");
 	const wrappedVaultKey = await rewrapVaultKey(snapshot.wrappedVaultKey, currentPassphrase, newPassphrase);
 	// Verify the new wrapper against the existing ciphertext before committing it.
 	const verified = await unlockSnapshot({ ...snapshot, wrappedVaultKey }, newPassphrase);
-	return commitSession(verified, snapshot);
+	return commitSession(verified, snapshot, store);
 }
 
 // Changing recovery access rotates the data key as well as both wrappers.
@@ -74,24 +78,26 @@ async function protectWithRecovery(vault: Vault, passphrase: string) {
 	return { session: { vault, vaultKey, snapshot }, recoveryKey };
 }
 
-function pendingRecovery(protectedVault: Awaited<ReturnType<typeof protectWithRecovery>>, expected: StoredVault | null) {
+function pendingRecovery(
+	protectedVault: Awaited<ReturnType<typeof protectWithRecovery>>, expected: StoredVault | null, store: VaultStore,
+) {
 	return {
 		recoveryKey: protectedVault.recoveryKey,
-		activate: () => commitSession(protectedVault.session, expected),
+		activate: () => commitSession(protectedVault.session, expected, store),
 	};
 }
 
 export type PendingRecovery = ReturnType<typeof pendingRecovery>;
 
-export async function prepareRecoveryKey(current: StoredVault | null, passphrase: string) {
+export async function prepareRecoveryKey(current: StoredVault | null, passphrase: string, store = localStore) {
 	const vault = current ? (await unlockSnapshot(current, passphrase)).vault : createVault();
-	return pendingRecovery(await protectWithRecovery(vault, passphrase), current);
+	return pendingRecovery(await protectWithRecovery(vault, passphrase), current, store);
 }
 
-export async function removeRecoveryKey(current: StoredVault, passphrase: string) {
+export async function removeRecoveryKey(current: StoredVault, passphrase: string, store = localStore) {
 	if (!current.recoveryWrap) throw new Error("Recovery is not enabled.");
 	const { vault } = await unlockSnapshot(current, passphrase);
-	return commitSession(await protectWithPassphrase(vault, passphrase), current);
+	return commitSession(await protectWithPassphrase(vault, passphrase), current, store);
 }
 
 export class NoRecoveryKeyError extends Error {
@@ -108,16 +114,16 @@ async function recoverSnapshot(snapshot: StoredVault, recoveryKey: string, newPa
 	return protectWithRecovery(vault, newPassphrase);
 }
 
-export async function preparePassphraseReset(recoveryKey: string, newPassphrase: string) {
-	const snapshot = await loadVault();
+export async function preparePassphraseReset(recoveryKey: string, newPassphrase: string, store = localStore) {
+	const snapshot = await store.load();
 	if (!snapshot) throw new NoRecoveryKeyError();
 	const replacement = await recoverSnapshot(snapshot, recoveryKey, newPassphrase);
-	return pendingRecovery(replacement, snapshot);
+	return pendingRecovery(replacement, snapshot, store);
 }
 
 // Verification never writes. Keep the verified snapshot private until confirmation.
 export async function prepareVaultRestore(
-	file: Blob, passphrase: string, expected: StoredVault | null, recoveryKey?: string,
+	file: Blob, passphrase: string, expected: StoredVault | null, recoveryKey?: string, store = localStore,
 ) {
 	const snapshot = await readVaultBackup(file);
 	const replacement = recoveryKey === undefined ? null : await recoverSnapshot(snapshot, recoveryKey, passphrase);
@@ -129,13 +135,14 @@ export async function prepareVaultRestore(
 		tagCount: tags.length,
 		recoveryKey: replacement?.recoveryKey,
 		hasRecovery: !!session.snapshot.recoveryWrap,
-		restore: () => commitSession(session, expected),
+		restore: () => commitSession(session, expected, store),
 	};
 }
 
-export async function saveChanges(session: VaultSession, nextVault: Vault): Promise<VaultSession> {
+export async function saveChanges(session: VaultSession, nextVault: Vault, store = localStore): Promise<VaultSession> {
 	if (!isVault(nextVault)) throw new Error("Invalid vault contents.");
 	const encryptedVault = await encryptVault(nextVault, session.vaultKey, session.snapshot.recoveryWrap);
 	const snapshot = { ...session.snapshot, encryptedVault };
-	return commitSession({ vault: nextVault, vaultKey: session.vaultKey, snapshot }, session.snapshot);
+	await store.save(snapshot, session.snapshot, true);
+	return { vault: nextVault, vaultKey: session.vaultKey, snapshot };
 }

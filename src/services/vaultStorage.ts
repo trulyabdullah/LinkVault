@@ -23,7 +23,7 @@ function sameBytes(left: Uint8Array, right: Uint8Array) {
 	return left.length === right.length && left.every((byte, index) => byte === right[index]);
 }
 
-function matchesSnapshot(current: unknown, expected: StoredVault | null) {
+export function matchesSnapshot(current: unknown, expected: StoredVault | null) {
 	if (expected === null) return current === undefined;
 	if (!isStoredVault(current)) return false;
 	if (current.recoveryWrap || expected.recoveryWrap) {
@@ -55,23 +55,19 @@ export function openDatabase(): Promise<IDBDatabase> {
 	});
 }
 
-export async function loadVault(): Promise<StoredVault | undefined> {
+async function readRecord(key: string): Promise<unknown> {
 	const database = await openDatabase();
 
 	try {
-		return await new Promise<StoredVault | undefined>((resolve, reject) => {
+		return await new Promise<unknown>((resolve, reject) => {
 			const readTransaction = database.transaction(
 				STORE_NAME,
 				"readonly",
 			);
 			const vaultStore = readTransaction.objectStore(STORE_NAME);
-			const readRequest = vaultStore.get(VAULT_ID);
+			const readRequest = vaultStore.get(key);
 
-			readTransaction.oncomplete = () => {
-				const record: unknown = readRequest.result;
-				if (record === undefined || isStoredVault(record)) resolve(record);
-				else reject(new Error("This browser has a damaged or unsupported vault."));
-			};
+			readTransaction.oncomplete = () => resolve(readRequest.result);
 			readTransaction.onabort = () => {
 				reject(
 					readTransaction.error ??
@@ -84,8 +80,7 @@ export async function loadVault(): Promise<StoredVault | undefined> {
 	}
 }
 
-// Pass null on creation or the previously loaded record when editing a live vault.
-export async function saveVault(storedVault: StoredVault, expected?: StoredVault | null): Promise<void> {
+async function writeRecord(key: string, record: unknown, matches?: (previous: unknown) => boolean) {
 	const database = await openDatabase();
 
 	try {
@@ -95,18 +90,18 @@ export async function saveVault(storedVault: StoredVault, expected?: StoredVault
 				"readwrite",
 			);
 			const vaultStore = writeTransaction.objectStore(STORE_NAME);
-			if (expected === undefined) {
-				vaultStore.put(storedVault, VAULT_ID);
+			if (!matches) {
+				vaultStore.put(record, key);
 			} else {
 				// Checking and writing in one transaction prevents two tabs racing.
-				const lookup = vaultStore.get(VAULT_ID);
+				const lookup = vaultStore.get(key);
 				lookup.onsuccess = () => {
-					if (!matchesSnapshot(lookup.result, expected)) {
+					if (!matches(lookup.result)) {
 						reject(new VaultConflictError());
 						writeTransaction.abort();
 						return;
 					}
-					vaultStore.put(storedVault, VAULT_ID);
+					vaultStore.put(record, key);
 				};
 			}
 
@@ -122,6 +117,57 @@ export async function saveVault(storedVault: StoredVault, expected?: StoredVault
 	} finally {
 		database.close();
 	}
+}
+
+export async function loadVault(): Promise<StoredVault | undefined> {
+	const record = await readRecord(VAULT_ID);
+	if (record === undefined || isStoredVault(record)) return record;
+	throw new Error("This browser has a damaged or unsupported vault.");
+}
+
+// Pass null on creation or the previously loaded record when editing a live vault.
+export function saveVault(snapshot: StoredVault, expected?: StoredVault | null) {
+	return writeRecord(VAULT_ID, snapshot, expected === undefined ? undefined : current => matchesSnapshot(current, expected));
+}
+
+export type VaultStore = {
+	load: () => Promise<StoredVault | undefined>;
+	save: (snapshot: StoredVault, expected: StoredVault | null, edit?: boolean) => Promise<void>;
+	verified?: (snapshot: StoredVault) => Promise<void>;
+};
+
+export const localStore: VaultStore = { load: loadVault, save: saveVault };
+
+// Cloud copies use different records per account. The original local vault
+// is never the destination of a download or an account switch.
+export type CachedVault = {
+	snapshot: StoredVault;
+	revision: number;
+	updatedAt: string;
+	pending: boolean;
+};
+
+function isCachedVault(value: unknown): value is CachedVault {
+	if (!value || typeof value !== "object") return false;
+	const data = value as Partial<CachedVault>;
+	return isStoredVault(data.snapshot) && typeof data.pending === "boolean"
+		&& typeof data.revision === "number" && Number.isSafeInteger(data.revision) && data.revision > 0
+		&& typeof data.updatedAt === "string" && Number.isFinite(Date.parse(data.updatedAt));
+}
+
+export async function loadCachedVault(ownerId: string): Promise<CachedVault | null> {
+	const record = await readRecord("cloud:" + ownerId);
+	if (record === undefined) return null;
+	if (!isCachedVault(record)) throw new Error("Invalid cloud cache.");
+	return record;
+}
+
+export function saveCachedVault(ownerId: string, next: CachedVault, expected: CachedVault | null) {
+	return writeRecord("cloud:" + ownerId, next, previous => {
+		if (!expected) return previous === undefined;
+		return isCachedVault(previous) && previous.revision === expected.revision
+			&& previous.pending === expected.pending && matchesSnapshot(previous.snapshot, expected.snapshot);
+	});
 }
 
 export async function deleteVault(): Promise<void> {

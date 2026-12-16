@@ -1,0 +1,61 @@
+.account-panel:has(+ .vault-picker) { margin-bottom: 12px; padding: 0; border: none; }
+.vault-picker {
+	display: flex;
+	gap: 4px;
+	border-radius: 12px;
+	background: #f2f1f6;
+	padding: 4px;
+	margin-bottom: 20px;
+}
+.vault-picker button {
+	flex: 1;
+	gap: 6px;
+	min-height: 37px;
+	border-radius: 9px;
+	color: var(--soft);
+	font-size: 14px;
+	font-weight: 600;
+}
+.vault-picker button[aria-pressed=true] {
+	color: #5531c1;
+	background: white;
+	box-shadow: 0 1px 4px #19133618;
+}
+.sync-badge {
+	gap: 6px;
+	font-size: 13px;
+	font-weight: 600;
+	color: #16674e;
+	background: #ecf9f2;
+	min-height: 36px;
+	padding: 0 11px;
+	border-radius: 10px;
+	white-space: nowrap;
+}
+.sync-badge.pending, .sync-badge.syncing, .sync-badge.newer { background: var(--tint); color: #5032b6; }
+.sync-badge.offline, .sync-badge.error, .sync-badge.conflict { background: #fff3dc; color: #884814; }
+.sync-badge:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.sync-detail { display: grid; gap: 5px; padding: 14px; background: var(--sidebar); border-radius: 12px; margin-bottom: 14px; }
+.sync-detail span { font-size: 13px; color: var(--soft); }
+.sync-banner, .cloud-note {
+	background: #fff6e5;
+	color: #7a4018;
+	padding: 12px 16px;
+	font-size: 14px;
+	border-radius: 12px;
+	margin-bottom: 18px;
+}
+.sync-banner { display: flex; gap: 12px; justify-content: space-between; align-items: center; }
+.sync-banner button { color: inherit; font-weight: 700; text-decoration: underline; flex: none; }
+.resolve-form { margin-top: 16px; }
+.resolve-form > .secondary { justify-self: start; }
+@media (max-width: 1040px) {
+	.sync-badge { width: 36px; padding: 0; }
+	.sync-badge span { display: none; }
+}
+@media (max-width: 430px) {
+	.toolbar:has(.sync-badge) { padding-inline: 8px; gap: 6px; }
+	.toolbar:has(.sync-badge) .search { gap: 4px; padding-inline: 6px; }
+	.toolbar:has(.sync-badge) .primary { padding-inline: 8px; }
+	.vault-picker button { font-size: 13px; }
+}

@@ -1,25 +1,32 @@
 import { useState, type FormEvent } from "react";
 import {
-	ArrowRight, FileUp, Link2, LoaderCircle, LockKeyhole,
+	ArrowRight, Cloud, FileUp, Link2, LoaderCircle, LockKeyhole,
 	Monitor, RefreshCw, ShieldCheck,
 } from "lucide-react";
 import {
 	createLocalVault, MIN_PASSPHRASE_LENGTH, prepareRecoveryKey, unlockLocalVault,
 	type PendingRecovery, type VaultSession,
 } from "../services/vaultSession";
-import { VaultConflictError } from "../services/vaultStorage";
+import { localStore, VaultConflictError } from "../services/vaultStorage";
+import type { CloudStore, SyncStatus } from "../services/cloudStore";
+import { CloudVaultError } from "../services/cloudVault";
 import { AccountControls, type useAccount } from "./Account";
 import { PassphraseField } from "./PassphraseField";
 import { RestoreDialog } from "./VaultBackups";
 import { PendingRecoveryDialog } from "./RecoveryKey";
 import { VaultSecurity } from "./VaultSecurity";
 import "./access.css";
+import "./cloud.css";
 
 export type AccessScreen = "checking" | "create" | "locked" | "unavailable";
 
 type Props = {
 	mode: AccessScreen;
 	account: ReturnType<typeof useAccount>;
+	cloud: CloudStore | null;
+	status: SyncStatus;
+	storageError: string;
+	switchVault: (cloud: boolean) => void;
 	hasRecovery: boolean;
 	onOpen: (session: VaultSession) => void;
 	onUpdated: (session: VaultSession) => void;
@@ -27,13 +34,28 @@ type Props = {
 	onRetry: () => void;
 };
 
-export function VaultAccess({ mode, account, hasRecovery, onOpen, onUpdated, onDemo, onRetry }: Props) {
+export function VaultAccess({
+	mode, account, cloud, status, storageError, switchVault, hasRecovery, onOpen, onUpdated, onDemo, onRetry,
+}: Props) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [restoring, setRestoring] = useState(false);
 	const [resetting, setResetting] = useState(false);
 	const [pending, setPending] = useState<PendingRecovery | null>(null);
 	const creating = mode === "create";
+	const store = cloud ?? localStore;
+
+	const accountPanel = <>
+		<AccountControls account={account} disabled={busy} />
+		{account?.identity && <div role="group" aria-label="Vault location" className="vault-picker">
+			<button aria-pressed={!cloud} disabled={busy} onClick={() => switchVault(false)}>
+				<Monitor size={16} /> This browser
+			</button>
+			<button aria-pressed={!!cloud} disabled={busy} onClick={() => switchVault(true)}>
+				<Cloud size={17} /> Cloud vault
+			</button>
+		</div>}
+	</>;
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -51,16 +73,16 @@ export function VaultAccess({ mode, account, hasRecovery, onOpen, onUpdated, onD
 		setError("");
 		try {
 			if (creating && fields.has("enableRecovery")) {
-				setPending(await prepareRecoveryKey(null, passphrase));
+				setPending(await prepareRecoveryKey(null, passphrase, store));
 				form.reset();
 				setBusy(false);
 			} else if (creating) {
-				onUpdated(await createLocalVault(passphrase));
+				onUpdated(await createLocalVault(passphrase, store));
 			} else {
-				onOpen(await unlockLocalVault(passphrase));
+				onOpen(await unlockLocalVault(passphrase, store));
 			}
 		} catch (reason) {
-			if (reason instanceof VaultConflictError) setError(reason.message);
+			if (reason instanceof VaultConflictError || reason instanceof CloudVaultError) setError(reason.message);
 			else setError(creating
 				? "Couldn’t create a vault. Check that your browser allows site storage and try again."
 				: "Couldn’t unlock this vault. Check your passphrase and try again. If it’s correct, the saved data may be damaged.");
@@ -81,20 +103,26 @@ export function VaultAccess({ mode, account, hasRecovery, onOpen, onUpdated, onD
 		<section className="access-panel">
 			<div className="access-inner">
 				{mode === "checking" ? <div className="checking" role="status">
-					<LoaderCircle className="spinning" size={22} /> Checking this browser…
+					<LoaderCircle className="spinning" size={22} /> {cloud ? "Checking cloud vault…" : "Checking this browser…"}
 				</div> : mode === "unavailable" ? <>
 					<span className="access-icon"><Monitor /></span>
 					<h1>Vault unavailable</h1>
-					<p className="access-description" role="alert">LinkVault couldn’t read storage in this browser.
-						Use HTTPS or localhost and allow site storage. Keep your existing browser data intact.</p>
+					<p className="access-description" role="alert">{storageError ||
+						"LinkVault couldn’t read browser storage. Use HTTPS or localhost and allow site storage. Keep your existing browser data intact."}</p>
+					{account?.identity && accountPanel}
 					<button className="primary" onClick={onRetry}><RefreshCw size={17} /> Try again</button>
 				</> : <>
 					<span className="access-icon">{creating ? <ShieldCheck /> : <LockKeyhole />}</span>
-					<h1>{creating ? "Create your vault" : "Unlock your vault"}</h1>
-					<p className="access-description">{creating
+					<h1>{cloud ? creating ? "Create a cloud vault" : "Unlock cloud vault"
+						: creating ? "Create your vault" : "Unlock your vault"}</h1>
+					<p className="access-description">{cloud ? creating
+						? "Start a new encrypted vault for this account. To copy an existing vault, open This browser first."
+						: "Enter your vault passphrase to decrypt your synced bookmarks on this device."
+						: creating
 						? "Choose a passphrase to encrypt your bookmarks in this browser."
 						: "Enter your passphrase to open the bookmarks saved in this browser."}</p>
-					<AccountControls account={account} disabled={busy} />
+					{accountPanel}
+					{cloud && status.message && <p className="cloud-note" role="status">{status.message}</p>}
 					<form onSubmit={submit} aria-busy={busy} onInput={() => setError("")}>
 						<fieldset disabled={busy}>
 							<PassphraseField label="Passphrase" name="passphrase" creating={creating} />
@@ -109,12 +137,15 @@ export function VaultAccess({ mode, account, hasRecovery, onOpen, onUpdated, onD
 						{error && <p role="alert" className="error">{error}</p>}
 						<button disabled={busy} className="primary" type="submit">
 							{busy ? <><LoaderCircle className="spinning" size={18} />{creating ? "Creating vault…" : "Unlocking…"}</>
-								: <>{creating ? "Create vault" : "Unlock vault"}<ArrowRight size={18} /></>}
+								: <>{cloud ? creating ? "Create cloud vault" : "Unlock cloud vault"
+									: creating ? "Create vault" : "Unlock vault"}<ArrowRight size={18} /></>}
 						</button>
 					</form>
 					{!creating && hasRecovery && <button className="recovery-link" disabled={busy}
 						onClick={() => setResetting(true)}>Use recovery key</button>}
-					<p className="access-note"><LockKeyhole size={15} />{creating
+					<p className="access-note"><LockKeyhole size={15} />{cloud
+						? "Your passphrase stays on this device. This account’s cloud vault is separate from the browser-only vault."
+						: creating
 						? "Only a saved recovery key can reset a forgotten passphrase. Back up your vault before clearing site data."
 						: hasRecovery ? "Your vault locks after 15 minutes of inactivity. Use your recovery key to reset a forgotten passphrase."
 							: "No recovery key is set up. Unlock with your passphrase to enable recovery in Local vault."}</p>
@@ -126,9 +157,9 @@ export function VaultAccess({ mode, account, hasRecovery, onOpen, onUpdated, onD
 					</div>}
 			</div>
 		</section>
-		{restoring && <RestoreDialog current={null} onRestored={onUpdated} close={() => setRestoring(false)} />}
+		{restoring && <RestoreDialog current={null} store={store} onRestored={onUpdated} close={() => setRestoring(false)} />}
 		{pending && <PendingRecoveryDialog pending={pending} confirmLabel="Finish setup"
 			onActivated={onUpdated} close={() => setPending(null)} />}
-		{resetting && <VaultSecurity mode="reset" current={null} onUpdated={onUpdated} close={() => setResetting(false)} />}
+		{resetting && <VaultSecurity mode="reset" current={null} store={store} onUpdated={onUpdated} close={() => setResetting(false)} />}
 	</main>;
 }

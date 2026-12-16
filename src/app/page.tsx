@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Vault } from "../types/vault";
-import { loadVault } from "../services/vaultStorage";
+import { localStore } from "../services/vaultStorage";
+import { CloudStore, initialSync } from "../services/cloudStore";
+import { cloudErrorMessage } from "../services/cloudVault";
 import { saveChanges, type VaultSession } from "../services/vaultSession";
 import { Dashboard } from "./Dashboard";
 import { useAccount } from "./Account";
@@ -10,36 +12,67 @@ import { VaultAccess, type AccessScreen } from "./VaultAccess";
 import { exampleVault } from "./examples";
 
 type Screen =
-	| { kind: AccessScreen; hasRecovery?: boolean }
+	| { kind: AccessScreen; hasRecovery?: boolean; error?: string }
 	| { kind: "demo"; vault: Vault }
 	| { kind: "open"; session: VaultSession };
 
 const IDLE_TIMEOUT = 15 * 60 * 1000;
 
 export default function Home() {
+	const [generation, setGeneration] = useState(0);
+	const lock = useCallback(() => setGeneration(value => value + 1), []);
+	const account = useAccount(lock);
+	const owner = account?.identity?.id;
+	// A lock or account switch discards the entire decrypted component tree.
+	return <Workspace key={(owner ?? "local") + generation} account={account} lock={lock} />;
+}
+
+type WorkspaceProps = { account: ReturnType<typeof useAccount>; lock: () => void };
+
+function Workspace({ account, lock }: WorkspaceProps) {
+	const owner = account?.identity?.id;
+	const preference = "linkvault:cloud:" + owner;
+	const [useCloud, setUseCloud] = useState(() => {
+		try { return !!owner && localStorage.getItem(preference) === "yes"; }
+		catch { return false; }
+	});
+	function switchVault(next: boolean) {
+		try { localStorage.setItem(preference, next ? "yes" : "no"); }
+		catch { /* The picker can still switch vaults in this tab. */ }
+		setUseCloud(next);
+	}
+	return <VaultView key={String(useCloud)} account={account} lock={lock}
+		cloudOwner={useCloud ? owner : undefined} switchVault={switchVault} />;
+}
+
+function VaultView({ account, lock, cloudOwner, switchVault }: WorkspaceProps & {
+	cloudOwner: string | undefined;
+	switchVault: (cloud: boolean) => void;
+}) {
 	const [screen, setScreen] = useState<Screen>({ kind: "checking" });
+	const [status, setStatus] = useState(initialSync);
+	const [cloud] = useState(() => cloudOwner ? new CloudStore(cloudOwner, setStatus) : null);
+	const store = cloud ?? localStore;
 	const securityChannel = useRef<BroadcastChannel | null>(null);
 
 	useEffect(() => {
 		if (!window.BroadcastChannel) return;
 		let channel: BroadcastChannel;
 		try {
-			channel = new BroadcastChannel("linkvault-security");
+			channel = new BroadcastChannel("linkvault-security:" + (cloudOwner ?? "device"));
 		} catch {
 			// Storage checks still reject stale saves if the browser blocks tab messaging.
 			return;
 		}
 		securityChannel.current = channel;
 		channel.onmessage = event => {
-			if (event.data === "credentials-changed") {
-				setScreen(current => current.kind === "demo" ? current : { kind: "checking" });
-			}
+			if (event.data === "credentials-changed") lock();
 		};
 		return () => {
 			securityChannel.current = null;
 			channel.close();
 		};
-	}, []);
+	}, [cloudOwner, lock]);
 
 	useEffect(() => {
 		if (screen.kind !== "checking") return;
@@ -48,23 +81,32 @@ export default function Home() {
 		async function checkStorage() {
 			try {
 				if (!window.crypto.subtle) throw new Error("Web Crypto unavailable");
-				const stored = await loadVault();
+				const stored = await store.load();
 				if (!cancelled) setScreen({ kind: stored ? "locked" : "create", hasRecovery: !!stored?.recoveryWrap });
-			} catch {
+			} catch (reason) {
 				// A failed read must never send the user through new vault creation.
-				if (!cancelled) setScreen({ kind: "unavailable" });
+				if (!cancelled) setScreen({ kind: "unavailable", error: cloud ? cloudErrorMessage(reason) : "" });
 			}
 		}
 
 		void checkStorage();
 		return () => { cancelled = true; };
-	}, [screen.kind]);
+	}, [screen.kind, cloud, store]);
 
-	// A locked screen holds neither the vault key nor the decrypted bookmarks.
-	const lock = useCallback(() => {
-		setScreen({ kind: "checking" });
-	}, []);
-	const account = useAccount(lock);
+	useEffect(() => {
+		if (!cloud || screen.kind !== "open") return;
+		function checkSync() {
+			if (document.visibilityState === "visible") void cloud?.sync();
+		}
+		const timer = window.setInterval(checkSync, 60_000);
+		window.addEventListener("online", checkSync);
+		document.addEventListener("visibilitychange", checkSync);
+		return () => {
+			window.clearInterval(timer);
+			window.removeEventListener("online", checkSync);
+			document.removeEventListener("visibilitychange", checkSync);
+		};
+	}, [cloud, screen.kind]);
 
 	function open(session: VaultSession) {
 		// A delayed unlock or write must never reopen a locked screen.
@@ -114,15 +156,19 @@ export default function Home() {
 		return <Dashboard vault={screen.session.vault} onExit={lock}
 			local={{
 				account,
+				cloud,
+				status,
+				switchVault,
 				snapshot: screen.session.snapshot,
 				onUpdated: credentialsChanged,
 			}}
 			onChange={async next => {
-				open(await saveChanges(screen.session, next));
+				open(await saveChanges(screen.session, next, store));
 			}} />;
 	}
 
 	return <VaultAccess key={screen.kind} mode={screen.kind} hasRecovery={!!screen.hasRecovery} account={account}
+		cloud={cloud} switchVault={switchVault} storageError={screen.error ?? ""} status={status}
 		onOpen={open} onUpdated={credentialsChanged}
 		onDemo={() => setScreen({ kind: "demo", vault: exampleVault() })}
 		onRetry={lock} />;

@@ -92,7 +92,6 @@ export function AccountControls({ account, disabled }: Props) {
 			<LogIn size={17} /> {pending ? "Connecting…" : "Continue with Google"}
 		</button>}
 		{error ? <p className="error" role="alert">{error}</p>
-			: <p>{identity ? "Signed in. This vault still lives only in this browser."
-				: "Sign in or create an account. Your vault stays local."}</p>}
+			: !identity && <p>Sign in to access an encrypted cloud vault, or continue locally.</p>}
 	</section>;
 }

@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright-core";
 import { checkAccounts } from "./accounts.js";
+import { checkCloud } from "./cloud.js";
 
 const root = resolve("out");
 const types = {
@@ -336,7 +337,10 @@ async function checkSecurity(browser) {
 let browser;
 try {
 	browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
-	if (process.env.LINKVAULT_TEST_AUTH === "1") await checkAccounts(browser, origin);
+	if (process.env.LINKVAULT_TEST_AUTH === "1") {
+		const fixture = await checkAccounts(browser, origin);
+		await checkCloud(browser, origin, fixture);
+	}
 	await checkSecurity(browser);
 	const context = await browser.newContext({ viewport: { width: 1366, height: 840 } });
 	context.setDefaultTimeout(10000);

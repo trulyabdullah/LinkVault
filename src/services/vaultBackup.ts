@@ -8,8 +8,16 @@ export function createVaultBackup(snapshot: StoredVault): Blob {
 	if (!isStoredVault(snapshot)) throw new Error("Invalid vault snapshot.");
 
 	const { wrappedVaultKey, encryptedVault } = snapshot;
-	// Return a Blob with these parts in order (no separators).
-	// BACKUP_HEADER, salt, wrapped key, IV, ciphertext
-	// Use "application/octet-stream" for its type.
-	throw new Error("Implement createVaultBackup in src/services/vaultBackup.ts");
+	// The reader uses fixed lengths for the salt, wrapped key and IV.
+	// Everything after those fields is ciphertext.
+	return new Blob(
+		[
+			BACKUP_HEADER,
+			wrappedVaultKey.salt,
+			wrappedVaultKey.wrappedKey,
+			encryptedVault.iv,
+			encryptedVault.ciphertext,
+		],
+		{ type: "application/octet-stream" },
+	);
 }

@@ -71,12 +71,16 @@ export default function Home() {
 	}, [screen.kind]);
 
 	if (screen.kind === "demo") {
-		return <Dashboard demo vault={screen.vault} onExit={lock}
+		return <Dashboard vault={screen.vault} onExit={lock}
 			onChange={async vault => setScreen({ kind: "demo", vault })} />;
 	}
 
 	if (screen.kind === "open") {
 		return <Dashboard vault={screen.session.vault} onExit={lock}
+			backups={{
+				snapshot: screen.session.snapshot,
+				onRestored: session => setScreen(current => current === screen ? { kind: "open", session } : current),
+			}}
 			onChange={async next => {
 				const session = await saveChanges(screen.session, next);
 				// A delayed write must never reopen a locked screen.

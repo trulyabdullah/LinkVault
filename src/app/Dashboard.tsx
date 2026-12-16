@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
 	ArrowDownWideNarrow, BookmarkCheck, ChevronDown, LayoutGrid, List, Menu,
-	LockKeyhole, LogOut, Plus, Search, SearchX, X,
+	FileUp, LockKeyhole, LogOut, Plus, Search, SearchX, X,
 } from "lucide-react";
 import type { Bookmark } from "../types/bookmark";
 import type { Vault } from "../types/vault";
@@ -10,6 +10,8 @@ import { libraryViews, matchesSearch } from "../services/library";
 import { parseLink } from "../utils/url";
 import { clearExamples } from "./examples";
 import { VaultConflictError } from "../services/vaultStorage";
+import type { VaultSession } from "../services/vaultSession";
+import { DownloadBackup, RestoreDialog } from "./VaultBackups";
 import { Sidebar, type Selection } from "./Sidebar";
 import { BookmarkCard } from "./BookmarkCard";
 import { BookmarkForm, Dialog, NameForm, type Panel } from "./dialogs";
@@ -18,12 +20,16 @@ const all: Selection = { kind: "view", id: "All bookmarks" };
 
 type DashboardProps = {
 	vault: Vault;
-	demo?: boolean;
+	backups?: {
+		snapshot: VaultSession["snapshot"];
+		onRestored: (session: VaultSession) => void;
+	};
 	onChange: (next: Vault) => Promise<void>;
 	onExit: () => void;
 };
 
-export function Dashboard({ vault, demo = false, onChange, onExit }: DashboardProps) {
+export function Dashboard({ vault, backups, onChange, onExit }: DashboardProps) {
+	const demo = !backups;
 	const [saving, setSaving] = useState(false);
 	const [saveError, setSaveError] = useState("");
 	const [selection, setSelection] = useState(all);
@@ -120,7 +126,7 @@ export function Dashboard({ vault, demo = false, onChange, onExit }: DashboardPr
 		setPanel(null);
 	};
 	const sidebar = <Sidebar vault={vault} current={selection} choose={choose} open={setPanel} demo={demo} />;
-	const hasExamples = vault.bookmarks.some((item) => item.id.startsWith("example-"));
+	const hasExamples = demo && vault.bookmarks.some((item) => item.id.startsWith("example-"));
 	const formProps = { vault, apply, close, saving, saveError };
 
 	return (
@@ -188,10 +194,28 @@ export function Dashboard({ vault, demo = false, onChange, onExit }: DashboardPr
 			{panel?.kind === "menu" && <Dialog title="Navigation" close={close} drawer>{sidebar}</Dialog>}
 			{panel?.kind === "bookmark" && <BookmarkForm panel={panel} {...formProps} />}
 			{panel?.kind === "name" && <NameForm panel={panel} {...formProps} />}
+			{panel?.kind === "restore" && backups && <RestoreDialog current={backups.snapshot} close={close}
+				onRestored={session => {
+					backups.onRestored(session);
+					choose(all);
+					setSaveError("");
+					// Never let an old Undo action put the previous vault into this one.
+					setNotice({ text: "Backup restored", undo: null });
+				}} />}
 			{panel?.kind === "session" && <Dialog title={demo ? "Demo session" : "Local vault"} close={close}>
 				{demo ? <p>Demo changes stay in this tab until you exit or refresh. They won’t be added to your vault.</p> : <>
 					<p>Changes are encrypted and saved in this browser. Your vault locks after 15 minutes of inactivity or when you refresh.</p>
 					<p>Keep your passphrase safe. There’s no reset or cloud copy. Clearing site data removes your vault.</p>
+					<section className="backup-tools">
+						<h3>Encrypted backups</h3>
+						<p>Download the version open in this tab as a .linkvault file. Keep the file and its passphrase safe.</p>
+						<div className="backup-buttons">
+							<DownloadBackup snapshot={backups.snapshot} />
+							<button className="secondary" onClick={() => setPanel({ kind: "restore" })}>
+								<FileUp size={17} /> Restore backup
+							</button>
+						</div>
+					</section>
 				</>}
 				{hasExamples && <p>You can remove the example bookmarks and keep links you added yourself.</p>}
 				<div className="actions">

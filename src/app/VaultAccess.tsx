@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
 import {
-	ArrowRight, Eye, EyeOff, KeyRound, Link2, LoaderCircle, LockKeyhole,
+	ArrowRight, FileUp, Link2, LoaderCircle, LockKeyhole,
 	Monitor, RefreshCw, ShieldCheck,
 } from "lucide-react";
 import {
 	createLocalVault, MIN_PASSPHRASE_LENGTH, unlockLocalVault, type VaultSession,
 } from "../services/vaultSession";
 import { VaultConflictError } from "../services/vaultStorage";
+import { PassphraseField } from "./PassphraseField";
+import { RestoreDialog } from "./VaultBackups";
 import "./access.css";
 
 export type AccessScreen = "checking" | "create" | "locked" | "unavailable";
@@ -18,28 +20,10 @@ type Props = {
 	onRetry: () => void;
 };
 
-function PassphraseField({ label, name, creating }: { label: string; name: string; creating: boolean }) {
-	const [visible, setVisible] = useState(false);
-	return <div className="passphrase">
-		<label htmlFor={name}>{label}</label>
-		<div className="password-box">
-			<KeyRound size={18} aria-hidden />
-			<input id={name} name={name} type={visible ? "text" : "password"} required
-				autoComplete={creating ? "new-password" : "current-password"}
-				spellCheck={false} autoCapitalize="none"
-				placeholder={name === "confirmation" ? "Repeat your passphrase"
-					: creating ? "At least " + MIN_PASSPHRASE_LENGTH + " characters" : "Enter your passphrase"} />
-			<button type="button" className="icon" aria-label={(visible ? "Hide " : "Show ") + label.toLowerCase()}
-				aria-pressed={visible} onClick={() => setVisible(!visible)}>
-				{visible ? <EyeOff /> : <Eye />}
-			</button>
-		</div>
-	</div>;
-}
-
 export function VaultAccess({ mode, onOpen, onDemo, onRetry }: Props) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
+	const [restoring, setRestoring] = useState(false);
 	const creating = mode === "create";
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
@@ -106,13 +90,15 @@ export function VaultAccess({ mode, onOpen, onDemo, onRetry }: Props) {
 					</form>
 					<p className="access-note"><LockKeyhole size={15} />{creating
 						? "Keep your passphrase safe. There’s no reset, and clearing this site’s data will erase your vault."
-						: "Stored on this device only. Your vault locks after 15 minutes of inactivity."}</p>
+						: "Your vault locks after 15 minutes of inactivity. To restore a backup, unlock first and open Local vault."}</p>
 				</>}
 				{mode !== "checking" && mode !== "locked" &&
 					<div className="access-demo">
+						{creating && <button onClick={() => setRestoring(true)} disabled={busy}><FileUp size={16} /> Restore backup</button>}
 						<button onClick={onDemo} disabled={busy}>Explore the demo <ArrowRight size={16} /></button>
 					</div>}
 			</div>
 		</section>
+		{restoring && <RestoreDialog current={null} onRestored={onOpen} close={() => setRestoring(false)} />}
 	</main>;
 }

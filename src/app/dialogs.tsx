@@ -8,7 +8,7 @@ import { removeFolder, removeTag, saveName, type Collection } from "../services/
 
 type LinkPanel = { kind: "bookmark"; item?: Bookmark; url?: string };
 type NamePanel = { kind: "name"; group: Collection; id?: string };
-export type Panel = LinkPanel | NamePanel | { kind: "session" } | { kind: "menu" };
+export type Panel = LinkPanel | NamePanel | { kind: "session" } | { kind: "menu" } | { kind: "restore" };
 
 type FormProps<T> = {
 	panel: T;

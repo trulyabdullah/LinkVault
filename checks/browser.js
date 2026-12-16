@@ -42,6 +42,98 @@ async function unlock(page, input = phrase) {
 	await button(page, "Unlock vault").click();
 }
 
+async function checkBackups(page, browser) {
+	await page.getByRole("button", { name: /Local vault/ }).click();
+	await screenshot(page, "backups");
+	const downloading = page.waitForEvent("download");
+	await button(page, "Download backup").click();
+	const download = await downloading;
+	const name = download.suggestedFilename();
+	assert.match(name, /^LinkVault-.*\.linkvault$/);
+	const buffer = await readFile(await download.path());
+	assert.equal(buffer.subarray(0, 12).toString(), "LinkVault/1\n");
+	for (const secret of [phrase, title, "Distinctive test note", "github.com"]) assert.ok(!buffer.includes(secret));
+	await button(page, "Close dialog").click();
+
+	// A new browser context has no IndexedDB records or shared passphrase state.
+	const destination = await browser.newContext({ viewport: { width: 390, height: 844 } });
+	destination.setDefaultTimeout(10000);
+	const restored = await destination.newPage();
+	const problems = [];
+	restored.on("pageerror", error => problems.push(error.message));
+	restored.on("request", request => {
+		if (!request.url().startsWith(origin + "/") || request.method() !== "GET") problems.push("Unexpected request");
+	});
+	const dialog = restored.getByRole("dialog");
+	async function verify(data, input = phrase) {
+		await field(restored, "Backup file").setInputFiles({ name, mimeType: "application/octet-stream", buffer: data });
+		await field(restored, "Backup passphrase").fill(input);
+		await button(restored, "Verify backup").click();
+	}
+	async function previewReplacement() {
+		await button(restored, "Open navigation").click();
+		await restored.getByRole("button", { name: /Local vault/ }).click();
+		await button(restored, "Restore backup").click();
+		await verify(buffer);
+		await button(restored, "Replace vault").waitFor();
+	}
+
+	await restored.goto(origin);
+	await button(restored, "Restore backup").click();
+	await screenshot(restored, "restore");
+	await verify(buffer.subarray(0, 12));
+	await dialog.getByRole("alert").filter({ hasText: "incomplete" }).waitFor();
+	await verify(buffer, "wrong passphrase");
+	await dialog.getByRole("alert").filter({ hasText: "Couldn’t verify" }).waitFor();
+	const damaged = Buffer.from(buffer);
+	damaged[damaged.length - 1] ^= 1;
+	await verify(damaged);
+	await dialog.getByRole("alert").filter({ hasText: "Couldn’t verify" }).waitFor();
+	await verify(buffer);
+	await button(restored, "Restore vault").waitFor();
+	assert.deepEqual(await dialog.locator("dd").allTextContents(), ["1", "1", "1"]);
+	await screenshot(restored, "restore-preview");
+	await button(restored, "Restore vault").click();
+	await restored.locator("article .star[aria-pressed=true]").waitFor();
+	await restored.reload();
+	await unlock(restored);
+	await button(restored, "Edit " + title).click();
+	assert.equal(await notes(restored).inputValue(), "Distinctive test note ☕");
+	await button(restored, "Cancel").click();
+	await button(restored, "Favorite " + title).click();
+	await restored.locator("article .star[aria-pressed=false]").waitFor();
+	await previewReplacement();
+	await screenshot(restored, "replace-preview");
+	await button(restored, "Cancel").click();
+	await restored.reload();
+	await unlock(restored);
+	await restored.locator("article .star[aria-pressed=false]").waitFor();
+	await previewReplacement();
+	// Abort after the put request succeeds but before the transaction commits.
+	await restored.evaluate(() => {
+		const put = IDBObjectStore.prototype.put;
+		IDBObjectStore.prototype.put = function (...args) {
+			const request = put.apply(this, args);
+			request.onsuccess = () => this.transaction.abort();
+			return request;
+		};
+	});
+	await button(restored, "Replace vault").click();
+	await dialog.getByRole("alert").filter({ hasText: "Couldn’t save" }).waitFor();
+	await restored.reload();
+	await unlock(restored);
+	await restored.locator("article .star[aria-pressed=false]").waitFor();
+	await previewReplacement();
+	await button(restored, "Replace vault").click();
+	await restored.locator("article .star[aria-pressed=true]").waitFor();
+	await restored.reload();
+	await unlock(restored);
+	await restored.locator("article .star[aria-pressed=true]").waitFor();
+	assert.deepEqual(problems, []);
+	await destination.close();
+	console.log("Verified download, invalid files, fresh restore, cancellation, rollback and confirmed replacement.");
+}
+
 let browser;
 try {
 	browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
@@ -128,6 +220,7 @@ try {
 	await button(page, "Undo").click();
 	await button(page, "Favorite " + title).waitFor();
 	console.log("A refresh locked the vault. Wrong-key rejection, reopening, favorite, notes, tag and undo passed.");
+	await checkBackups(page, browser);
 
 	const otherTab = await context.newPage();
 	await otherTab.goto(origin);

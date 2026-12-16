@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Vault } from "../types/vault";
 import { loadVault } from "../services/vaultStorage";
 import { saveChanges, type VaultSession } from "../services/vaultSession";
 import { Dashboard } from "./Dashboard";
+import { useAccount } from "./Account";
 import { VaultAccess, type AccessScreen } from "./VaultAccess";
 import { exampleVault } from "./examples";
 
@@ -60,9 +61,10 @@ export default function Home() {
 	}, [screen.kind]);
 
 	// A locked screen holds neither the vault key nor the decrypted bookmarks.
-	function lock() {
+	const lock = useCallback(() => {
 		setScreen({ kind: "checking" });
-	}
+	}, []);
+	const account = useAccount(lock);
 
 	function open(session: VaultSession) {
 		// A delayed unlock or write must never reopen a locked screen.
@@ -101,7 +103,7 @@ export default function Home() {
 			document.removeEventListener("visibilitychange", checkTimeout);
 			window.removeEventListener("pagehide", lock);
 		};
-	}, [screen.kind]);
+	}, [screen.kind, lock]);
 
 	if (screen.kind === "demo") {
 		return <Dashboard vault={screen.vault} onExit={lock}
@@ -111,6 +113,7 @@ export default function Home() {
 	if (screen.kind === "open") {
 		return <Dashboard vault={screen.session.vault} onExit={lock}
 			local={{
+				account,
 				snapshot: screen.session.snapshot,
 				onUpdated: credentialsChanged,
 			}}
@@ -119,7 +122,7 @@ export default function Home() {
 			}} />;
 	}
 
-	return <VaultAccess key={screen.kind} mode={screen.kind} hasRecovery={!!screen.hasRecovery}
+	return <VaultAccess key={screen.kind} mode={screen.kind} hasRecovery={!!screen.hasRecovery} account={account}
 		onOpen={open} onUpdated={credentialsChanged}
 		onDemo={() => setScreen({ kind: "demo", vault: exampleVault() })}
 		onRetry={lock} />;

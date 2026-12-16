@@ -13,6 +13,7 @@ import { VaultConflictError } from "../services/vaultStorage";
 import type { VaultSession } from "../services/vaultSession";
 import { DownloadBackup, RestoreDialog } from "./VaultBackups";
 import { VaultSecurity } from "./VaultSecurity";
+import { AccountControls, type useAccount } from "./Account";
 import { Sidebar, type Selection } from "./Sidebar";
 import { BookmarkCard } from "./BookmarkCard";
 import { BookmarkForm, Dialog, NameForm, type Panel } from "./dialogs";
@@ -22,6 +23,7 @@ const all: Selection = { kind: "view", id: "All bookmarks" };
 type DashboardProps = {
 	vault: Vault;
 	local?: {
+		account: ReturnType<typeof useAccount>;
 		snapshot: VaultSession["snapshot"];
 		onUpdated: (session: VaultSession) => void;
 	};
@@ -212,6 +214,7 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 				}} />}
 			{panel?.kind === "session" && <Dialog title={demo ? "Demo session" : "Local vault"} close={close}>
 				{demo ? <p>Demo changes stay in this tab until you exit or refresh. They won’t be added to your vault.</p> : <>
+					<AccountControls account={local.account} />
 					<p>Your vault is encrypted in this browser and locks on refresh or after 15 minutes of inactivity. Clearing site data removes it.</p>
 					<section className="backup-tools">
 						<h3>Security</h3>

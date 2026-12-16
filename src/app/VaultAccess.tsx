@@ -8,6 +8,7 @@ import {
 	type PendingRecovery, type VaultSession,
 } from "../services/vaultSession";
 import { VaultConflictError } from "../services/vaultStorage";
+import { AccountControls, type useAccount } from "./Account";
 import { PassphraseField } from "./PassphraseField";
 import { RestoreDialog } from "./VaultBackups";
 import { PendingRecoveryDialog } from "./RecoveryKey";
@@ -18,6 +19,7 @@ export type AccessScreen = "checking" | "create" | "locked" | "unavailable";
 
 type Props = {
 	mode: AccessScreen;
+	account: ReturnType<typeof useAccount>;
 	hasRecovery: boolean;
 	onOpen: (session: VaultSession) => void;
 	onUpdated: (session: VaultSession) => void;
@@ -25,7 +27,7 @@ type Props = {
 	onRetry: () => void;
 };
 
-export function VaultAccess({ mode, hasRecovery, onOpen, onUpdated, onDemo, onRetry }: Props) {
+export function VaultAccess({ mode, account, hasRecovery, onOpen, onUpdated, onDemo, onRetry }: Props) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [restoring, setRestoring] = useState(false);
@@ -92,6 +94,7 @@ export function VaultAccess({ mode, hasRecovery, onOpen, onUpdated, onDemo, onRe
 					<p className="access-description">{creating
 						? "Choose a passphrase to encrypt your bookmarks in this browser."
 						: "Enter your passphrase to open the bookmarks saved in this browser."}</p>
+					<AccountControls account={account} disabled={busy} />
 					<form onSubmit={submit} aria-busy={busy} onInput={() => setError("")}>
 						<fieldset disabled={busy}>
 							<PassphraseField label="Passphrase" name="passphrase" creating={creating} />

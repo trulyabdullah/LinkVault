@@ -1,0 +1,29 @@
+.account-panel {
+	display: grid;
+	gap: 8px;
+	border-bottom: 1px solid var(--line);
+	margin-bottom: 20px;
+	padding-bottom: 18px;
+}
+.account-panel p { color: var(--soft); font-size: 13px; line-height: 1.5; }
+.account-panel p.error { color: #b3253b; }
+.account-panel > .secondary { min-height: 45px; }
+.account-row {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	border-radius: 10px;
+	padding: 11px 12px;
+	font-size: 14px;
+	font-weight: 600;
+	background: var(--sidebar);
+}
+.account-row > svg, .account-row button { color: var(--accent); }
+.account-row button { margin-left: auto; flex: none; font-size: 13px; font-weight: 650; }
+.account-row button:hover { text-decoration: underline; }
+.access-inner:has(.account-panel) .access-description { margin-bottom: 18px; }
+.access-inner:has(.account-panel) .access-demo { margin-top: 18px; padding-top: 12px; }
+@media (max-height: 900px) {
+	.access-inner:has(.account-panel) .access-icon { display: none; }
+	.access-panel:has(.account-panel) { padding-block: 24px; }
+}

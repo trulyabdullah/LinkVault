@@ -13,7 +13,9 @@ export type Panel = LinkPanel | NamePanel | { kind: "session" } | { kind: "menu"
 type FormProps<T> = {
 	panel: T;
 	vault: Vault;
-	apply: (next: Vault, message: string, showAll?: boolean) => void;
+	saving: boolean;
+	saveError: string;
+	apply: (next: Vault, message: string, showAll?: boolean) => Promise<void>;
 	close: () => void;
 };
 
@@ -28,7 +30,7 @@ export function Dialog({ title, children, close, drawer }: DialogProps) {
 		return () => dialog.close();
 	}, []);
 	return <dialog ref={ref} aria-label={title} className={drawer ? "drawer" : ""}
-		onCancel={close} onClick={(e) => { if (e.target === ref.current) close(); }}>
+		onCancel={e => { e.preventDefault(); close(); }} onClick={(e) => { if (e.target === ref.current) close(); }}>
 		<div className="dialog-body">
 			{!drawer && <h2>{title}</h2>}
 			<button className="icon close" onClick={close} aria-label="Close dialog"><X /></button>
@@ -41,7 +43,7 @@ function errorText(error: unknown) {
 	return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
 
-export function NameForm({ panel, vault, apply, close }: FormProps<NamePanel>) {
+export function NameForm({ panel, vault, apply, close, saving, saveError }: FormProps<NamePanel>) {
 	const { group, id } = panel;
 	const noun = group === "folders" ? "folder" : "tag";
 	const current = vault[group].find((entry) => entry.id === id);
@@ -53,6 +55,7 @@ export function NameForm({ panel, vault, apply, close }: FormProps<NamePanel>) {
 
 	function submit(event: FormEvent) {
 		event.preventDefault();
+		setError("");
 		try {
 			if (deleting && id) {
 				const removed = group === "tags" ? removeTag(vault, id) : removeFolder(vault, id, moveTo);
@@ -66,7 +69,7 @@ export function NameForm({ panel, vault, apply, close }: FormProps<NamePanel>) {
 	}
 
 	return <Dialog title={(deleting ? "Delete " : id ? "Edit " : "New ") + noun} close={close}>
-		<form onSubmit={submit}>
+		<form onSubmit={submit} inert={saving}>
 			{deleting ? <>
 				<p>Remove “{current?.name}”? {group === "tags"
 					? "Your bookmarks will stay in their folders."
@@ -79,19 +82,19 @@ export function NameForm({ panel, vault, apply, close }: FormProps<NamePanel>) {
 					{vault.folders.length === 1 && <small>Create another folder first.</small>}
 				</label>}
 			</> : <label>Name<input data-focus value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></label>}
-			{error && <p role="alert" className="error">{error}</p>}
+			{(error || saveError) && <p role="alert" className="error">{error || saveError}</p>}
 			<div className="actions">
 				{id && !deleting && <button type="button" className="remove" onClick={() => { setError(""); setDeleting(true); }}><Trash2 size={16} /> Delete</button>}
 				<button type="button" className="secondary" onClick={deleting ? () => setDeleting(false) : close}>Cancel</button>
 				<button disabled={deleting && inUse && !moveTo} className={deleting ? "primary danger" : "primary"}>
-					{deleting ? "Delete" : id ? "Save" : "Create"}
+					{saving ? "Saving…" : deleting ? "Delete" : id ? "Save" : "Create"}
 				</button>
 			</div>
 		</form>
 	</Dialog>;
 }
 
-export function BookmarkForm({ panel, vault, apply, close }: FormProps<LinkPanel>) {
+export function BookmarkForm({ panel, vault, apply, close, saving, saveError }: FormProps<LinkPanel>) {
 	const [item, setItem] = useState(panel.item);
 	const [url, setUrl] = useState(item?.url ?? panel.url ?? "");
 	const [title, setTitle] = useState(item?.title ?? "");
@@ -117,6 +120,7 @@ export function BookmarkForm({ panel, vault, apply, close }: FormProps<LinkPanel
 
 	function submit(event: FormEvent) {
 		event.preventDefault();
+		setError("");
 		try {
 			if (item && deleting) {
 				const bookmarks = vault.bookmarks.filter((b) => b.id !== item.id);
@@ -144,8 +148,8 @@ export function BookmarkForm({ panel, vault, apply, close }: FormProps<LinkPanel
 	}
 
 	return <Dialog title={deleting ? "Delete bookmark?" : item ? "Edit bookmark" : "Add link"} close={close}>
-		<form onSubmit={submit}>
-			{deleting ? <p>Remove “{item?.title}” from this session?</p> : <>
+		<form onSubmit={submit} inert={saving}>
+			{deleting ? <p>Delete “{item?.title}” from your bookmarks?</p> : <>
 				<label>Link
 					<input data-focus placeholder="https://..." value={url} autoComplete="off"
 						onChange={(e) => { setUrl(e.target.value); setError(""); if (!item) setFolder(""); }} />
@@ -177,14 +181,13 @@ export function BookmarkForm({ panel, vault, apply, close }: FormProps<LinkPanel
 						</button>;
 					})}</div>
 				</fieldset>}
-				{!item && <small>Temporary session · Links reset on refresh.</small>}
 			</>}
-			{error && <p className="error" role="alert">{error}</p>}
+			{(error || saveError) && <p className="error" role="alert">{error || saveError}</p>}
 			<div className="actions">
 				{item && !deleting && <button type="button" className="remove" onClick={() => setDeleting(true)}><Trash2 size={16} /> Delete</button>}
 				<button type="button" className="secondary" onClick={deleting ? () => setDeleting(false) : close}>Cancel</button>
 				<button className={deleting ? "primary danger" : "primary"} disabled={!deleting && !!duplicate}>
-					{deleting ? "Delete" : item ? "Save changes" : "Save link"}
+					{saving ? "Saving…" : deleting ? "Delete" : item ? "Save changes" : "Save link"}
 				</button>
 			</div>
 		</form>

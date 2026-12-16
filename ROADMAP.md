@@ -4,16 +4,26 @@ Paste a link once, find it later, and keep its contents private. A bookmark belo
 
 ## Start here
 
-Run `npm run dev` in this folder and open the local URL printed by Next.js. The dashboard starts with nine example bookmarks. Click **Temporary session** to clear them. Refreshing resets the session. Don't store private information yet.
+Run `npm run dev` in this folder and open the local URL printed by Next.js. Use **Explore the demo** for nine temporary bookmarks, or **Create vault** to start an empty library in this browser. Pick a unique practice passphrase of at least 12 characters and keep a copy somewhere safe. Refreshing locks a saved vault. Use the same browser profile and address, including the port, to reopen it.
 
-**Current pairing task** — Edit [library.ts](src/services/library.ts). Add notes and folder names to the search fields. Add a Favorites entry alongside Untagged. Test with the note “hooks”, a renamed folder, and the two starred examples. The sidebar and the main list both use these functions, so the count and visible cards should agree.
+**Try the local vault** — Save a public link with a tag and a note, mark it as a favorite, and refresh. Try a wrong passphrase, then enter the correct one and search for a word in your note. Clear the search and check Favorites. Use **Lock vault** when you finish.
+
+The only copy is in this browser. Clearing site data or losing the passphrase can permanently lose access. There is no reset, backup or cloud sync yet. Use practice links while the security design is under review.
 
 Work through one visible behavior at a time. Predict the result, run the example, read the code, then change one thing and run the tests again. Use sample links until the encryption and privacy checks pass.
 
 1. Run `npm run demo` with Node 24 to see a site remembered, a bookmark moved and a duplicate caught.
 2. Read [the first lesson](docs/first-save.md) alongside [saveBookmark](src/services/bookmarkService.ts).
 3. Run `npm test` and `npm run typecheck`. On Windows, use `npm.cmd` in place of `npm` if PowerShell blocks the npm script.
-4. Pair on the next unchecked milestone. Each milestone ends with something you can demonstrate.
+4. Run `node checks/vaultStorage.js` to test in-memory IndexedDB. To test the actual site, run `npm run build` followed by `node checks/browser.js`. The browser check launches installed Chrome in an isolated profile and serves the static export on a temporary loopback port. For Edge, set `BROWSER_CHANNEL` to `msedge`.
+
+## Follow one edit through the code
+
+1. [Home](src/app/page.tsx) checks IndexedDB after the component mounts. An empty database leads to creation, a saved record leads to unlock, and a read failure offers a retry. The demo uses a separate state.
+2. [VaultAccess](src/app/VaultAccess.tsx) sends the passphrase to the [session service](src/services/vaultSession.ts). Unlocking recovers the vault key and checks the decrypted structure before rendering the dashboard.
+3. [Dashboard](src/app/Dashboard.tsx) sends every edit, including stars and Undo, through `apply`. Follow `onChange` back to Home and then to `saveChanges`. Only a successful write replaces the displayed vault.
+4. [Vault storage](src/services/vaultStorage.ts) checks that the previous encrypted record still matches before writing in the same transaction. If a second tab changed it, copy any unsaved draft before reloading.
+5. Locking drops the open session and unmounts the dashboard. Reloading reads the encrypted record again. No passphrase is needed for individual saves while the session stays open.
 
 ## What was already here
 
@@ -63,7 +73,8 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 ### 4. Find links locally
 
 - [x] Search titles, URLs and tag names. Filter by one folder or tag and sort by date or title.
-- [ ] Add note and folder name search and a Favorites view. Later combine multiple tag filters.
+- [x] Add note and folder name search and a Favorites view.
+- [ ] Combine multiple tag filters.
 - [ ] Keep the original URL for opening. Compare parsed URLs conservatively. Treat different video IDs, search terms, timestamps and fragments as distinct. Add site-specific equivalences only with examples showing what must stay distinct.
 
 **Checkpoint** — Find a link by a word in its note plus two tags. Clear the filters and recover the full list. Searches should produce no network requests.
@@ -71,7 +82,8 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 ### 5. Protect data before persistence
 
 - [ ] Write down what the service can see and the recovery policy below. Agree on a versioned encrypted format and review the design before storing real data.
-- [ ] Build local create, lock, unlock, passphrase change and recovery flows. Use established cryptographic libraries. Save only encrypted vault data and the public information necessary to unlock it in [IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API).
+- [x] Create a local vault, unlock it, commit encrypted changes and lock manually or after 15 minutes of inactivity. Store the wrapped vault key, its version and salt, the IV and ciphertext in [IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API).
+- [ ] Add passphrase change and an offline recovery option. Review the format and threat model before relying on these features for private data.
 - [ ] Add encrypted export and import. Validate the decrypted structure, version, IDs and URLs. Verify a replacement before overwriting the last good copy. Handle storage limits, interrupted writes and browser data loss.
 
 **Checkpoint** — Refresh into a locked vault. Try a wrong passphrase, a corrupted backup and a successful recovery on a second browser. No failure should overwrite good data. Learn async code and browser storage.

@@ -1,4 +1,4 @@
-import { Bookmark, Ellipsis, Folder, Info, Link2, Monitor, Plus, Star, Tag } from "lucide-react";
+import { Bookmark, Ellipsis, Folder, Info, Link2, Monitor, Plus, ShieldCheck, Star, Tag } from "lucide-react";
 import type { Vault } from "../types/vault";
 import type { Collection } from "../services/organize";
 import { libraryViews } from "../services/library";
@@ -11,12 +11,13 @@ const groups = ["folders", "tags"] as const;
 
 type Props = {
 	vault: Vault;
+	demo: boolean;
 	current: Selection;
 	choose: (selection: Selection) => void;
 	open: (panel: Panel) => void;
 };
 
-export function Sidebar({ vault, current, choose, open }: Props) {
+export function Sidebar({ vault, current, choose, open, demo }: Props) {
 	return <nav className="sidebar" aria-label="Library">
 		<div className="logo"><span><Link2 size={25} strokeWidth={2.6} /></span>LinkVault</div>
 		<div className="nav-scroll">
@@ -53,7 +54,9 @@ export function Sidebar({ vault, current, choose, open }: Props) {
 			})}
 		</div>
 		<button className="session" onClick={() => open({ kind: "session" })}>
-			<Monitor size={19} /><span>Temporary session<small>Resets on refresh</small></span><Info size={16} />
+			{demo ? <><Monitor size={19} /><span>Demo session<small>Resets on refresh</small></span></>
+				: <><ShieldCheck size={20} /><span>Local vault<small>Encrypted on device</small></span></>}
+			<Info size={16} />
 		</button>
 	</nav>;
 }

@@ -2,7 +2,9 @@
 
 Paste a link once, find it later, and keep its contents private. A bookmark belongs to exactly one folder. It can have many tags. A site rule chooses the default folder for future saves.
 
-**Local review build · 17 December 2026** — See the [privacy and launch review](docs/privacy-review.md) for the six legal questions, test evidence and decisions still open. Public hosting and invitations are on hold for owner review.
+**Live pilot · 17 December 2026** — [Open LinkVault](https://linkvault-736.pages.dev/). Cloudflare Pages hosts the web app and its same-origin API. See the [launch review](docs/privacy-review.md) for the six legal questions, test evidence and remaining checks.
+
+Use the permanent URL above. Local vaults belong to one browser and origin. To bring a localhost vault to this site, export an encrypted backup and restore it here. A synced cloud vault can be opened by signing in with the same Google account, selecting Cloud vault and entering its passphrase.
 
 ## Start here
 
@@ -162,7 +164,8 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 - [x] Move login sessions out of `localStorage` and use a [session cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) with `HttpOnly`, `Secure` and `SameSite=Lax`. Add a same-origin backend alongside the static site to handle the Google callback, [Supabase token refresh](https://supabase.com/docs/guides/auth/server-side/advanced-guide), authenticated requests and sign-out. Protect writes against CSRF. Keep vault keys and decryption in the browser.
 - [x] Implement account deletion with fresh Google verification, explicit confirmation and an optional encrypted export. Clear only the affected account’s cache on this device and explain the limits for backups and offline devices.
 - [x] Deploy the [account deletion function](supabase/functions/delete-account/index.ts) with JWT verification enabled. Check browser preflight and reject requests without a user session.
-- [ ] Verify the live Google redirect with a disposable account. Cancel on the final screen and check that the account and its vault are still accessible.
+- [x] Verify the production sign-in URL, Google provider and return to the live site on cancellation.
+- [ ] Complete Google sign-in with a disposable account. Cancel account deletion on the final confirmation screen and confirm the account and vault still open.
 
 **Checkpoint** — Unlock the same account on two devices. Test concurrent writes, denied access between two users, sign-out and deletion. Learn authentication, authorization and conflict handling.
 
@@ -181,8 +184,8 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 
 - [x] Add browser tests for the complete save, search, recovery and delete flows. Check accessibility, phone layouts, offline errors, long URLs, empty states and performance with a large sample vault.
 - [x] Check dependencies, generated CSP, input validation, key handling, local SQL policy tests, device storage and traffic with synthetic secrets.
-- [ ] Obtain independent security review and complete the [prelaunch checklist](docs/privacy-review.md#before-a-public-launch).
-- [ ] After owner approval, deploy the export **and** [the Pages Function](functions/api/linkvault.ts) to [Cloudflare Pages](https://developers.cloudflare.com/pages/functions/). Recheck provider configuration and the production redirect, test with a disposable account, then monitor a small pilot before inviting more users.
+- [x] Deploy the export and [Pages Function](functions/api/linkvault.ts) on the same HTTPS origin. Verify public pages, CSP, secure cookies, anonymous access rejection and cross-origin write rejection.
+- [ ] Obtain independent security and legal review and complete the [pilot checklist](docs/privacy-review.md#pilot-checklist). Monitor usage before expanding invitations.
 
 **Checkpoint** — A new user can sign up, save a link, retrieve it elsewhere, recover a backup and delete their account. Record actual storage and bandwidth before opening registration further.
 

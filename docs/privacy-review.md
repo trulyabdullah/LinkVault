@@ -52,9 +52,27 @@ Direct YouTube previews use only an extracted video ID and omit credentials, tra
 - The sample encrypted backup measured 2,236,063 bytes. The desktop browser reported a quota around 10 GiB on the test machine. A 390 × 844 viewport tests layout, not physical phone storage. The same-origin API limits incoming JSON to 24 MiB. Hex encoding roughly doubles encrypted snapshot size in requests. An entire 5,000-link sample across 100 users would consume about 224 MB in raw encrypted data alone. Measure database overhead and network traffic before opening access.
 - `npm run build` generates the static pages, CSP hashes, security headers and route allowlist in `out`. Confirm the deployed host sends them. A static directory alone cannot handle accounts.
 
-## Before a public launch
+## Live deployment
+
+The [production site](https://linkvault-736.pages.dev/) uses [Cloudflare Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) with the `linkvault` project and `main` production branch. A Git push does not publish changes. The initial deployment was `e45be8bf`. Use the permanent site address for bookmarks and sign-in. Every deployment-specific URL has its own browser storage.
+
+The home, privacy, terms and copyright pages served HTTP 200 with CSP. The API returned a signed-out state with no-store caching, rejected an anonymous vault request with 401 and a cross-site write with 403, and issued a Secure, HttpOnly, SameSite=Lax verifier. A cancelled OAuth round trip returned to the production site. This check used no Google identity.
+
+On the connected Supabase project we revoked direct execution of the automatic RLS event helper from PUBLIC, anon and authenticated. The event trigger stayed enabled. A transactional test confirmed that it still protects newly created tables and was rolled back. The leaked-password protection advisory remains. Google login is enabled. Email authentication is also enabled at the provider although the app offers Google only. Review email sign-up settings and existing users before disabling any provider.
+
+For a future manual release, first run `npm run typecheck`, `npm test` and `npm run test:cloud`. From the repository root, use Node 24 and a Cloudflare login with Pages access. These commands build, check and publish the app. The last command changes the live site.
+
+```sh
+npm run build
+node --env-file=.env.local server/preparePages.js linkvault
+npx wrangler@4.175.0 pages deploy out --project-name linkvault --branch main
+```
+
+The generated Wrangler configuration stays out of Git and contains only the public URL and publishable key as runtime variables. Do not upload the repository, local environment files or privileged keys. Keep the production address and the exact localhost address in [Supabase URL Configuration](https://supabase.com/dashboard/project/ruqtsuciszryhbjnlhdz/auth/url-configuration).
+
+## Pilot checklist
 
 1. Confirm the operator details, target countries, age and parental-consent model, data transfers, actual retention windows and support procedures. Obtain local legal and independent security review. Decide whether to register a copyright agent. Keep a record of decisions.
 2. Verify a real Google round trip with a disposable account on the approved origin. Cancel deletion at the final step and verify the account and its cloud vault still work. Reserve any destructive test for a dedicated disposable fixture. Check recovery and backup restoration on physical mobile devices.
-3. After owner approval, use a Git-connected [Cloudflare Pages project with Functions](https://developers.cloudflare.com/pages/functions/). Build from the repository root with Node 24 and `npm run build`, output directory `out`. Provide the two public project settings from [.env.example](../.env.example) for both build and runtime. Keep the Google secret in Supabase and privileged credentials off the client. Configure exact approved callback origins. Serve the API and pages on the same HTTPS origin.
+3. Keep the Google secret in Supabase and privileged credentials off the client. Verify new deployments against the permanent HTTPS site and test the recovery process with disposable data.
 4. Check actual headers, Google callback logs, provider settings, account deletion, sign-out, provider outages and storage eviction. Disable full query-string logging where possible. Monitor function requests, database bytes and egress with a small pilot. Free service for 100 users depends on actual usage.

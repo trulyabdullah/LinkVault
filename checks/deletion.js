@@ -154,7 +154,7 @@ export async function checkDeletion(page, { origin, endpoint, user, signedInStat
 	assert.ok((await keys()).includes("cloud:" + user.id));
 	await button(page, "Close").click();
 	const sibling = await context.newPage();
-	await sibling.goto(origin);
+	await sibling.goto(origin + "/#login");
 	await button(sibling, "Unlock cloud vault").waitFor();
 	outcome = "success";
 	await start();

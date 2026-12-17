@@ -1,61 +1,46 @@
 .access {
 	min-height: 100svh;
-	padding: 20px;
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	background: #fff;
+	background: var(--canvas);
 }
-
 .access-art {
-	border-radius: 26px;
+	align-self: start;
+	height: 100svh;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	isolation: isolate;
-	position: relative;
+	position: sticky;
+	top: 0;
 	overflow: hidden;
-	padding: 94px 20px 8vh;
-	background: radial-gradient(ellipse at 51% 49%, #fbfaff 0%, #f1eeff 46%, #e5dfff 100%);
+	padding: 100px 5% 52px;
+	border-right: 1px solid var(--line);
+	background: #000;
 }
-
-.access-art::before {
-	content: "";
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	background: radial-gradient(#8f79d640 1px, transparent 1.3px) center / 19px 19px;
-	mask-image: linear-gradient(transparent, black 28%, black 56%, transparent 84%);
-}
-
-.access-art .logo {
-	position: absolute;
-	top: 34px;
-	left: clamp(24px, 3vw, 60px);
-	padding: 0;
-	min-height: 0;
-}
+.access-art .logo { position: absolute; top: 36px; left: clamp(28px, 4vw, 70px); }
 .vault-illustration {
-	width: min(100%, 68vh, 630px);
-	aspect-ratio: 600 / 450;
-	background: url(/vault.svg) center / contain no-repeat;
+	width: min(85%, 62vh, 590px);
+	aspect-ratio: 5 / 4;
+	background: url(/links.webp) center / contain no-repeat;
 }
-.art-caption { text-align: center; max-width: 390px; margin-top: 12px; }
-.art-caption h2 { font-weight: 750; letter-spacing: -.05em; font-size: clamp(27px, 2.5vw, 40px); color: #261e46; }
-.art-caption p { margin: 12px auto 0; max-width: 34ch; color: #635c7e; font-size: 16px; line-height: 1.6; }
+.art-caption { text-align: center; margin-top: 7vh; }
+.art-caption h2 { font-weight: 550; letter-spacing: -.058em; font-size: clamp(28px, 2.8vw, 46px); }
+.art-caption h2 span { color: #ff3047; }
+.art-caption p { margin: 12px auto 0; max-width: 34ch; color: var(--soft); font-size: 16px; line-height: 1.6; }
 
 .access-panel { padding: 42px 8%; display: grid; place-items: center; min-width: 0; }
-.access-inner { width: min(100%, 400px); min-width: 0; }
+.access-inner { width: min(100%, 428px); min-width: 0; }
 .access-icon { color: var(--accent); background: var(--tint); width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; margin-bottom: 21px; }
 .access-icon svg { width: 26px; height: 26px; }
-.access-inner h1 { font-size: clamp(30px, 2.7vw, 40px); letter-spacing: -.05em; font-weight: 750; }
+.access-inner h1 { font-size: clamp(30px, 2.7vw, 40px); letter-spacing: -.05em; font-weight: 580; }
 .access-description { font-size: 16px; margin: 10px 0 29px; color: var(--soft); line-height: 1.55; }
 .access-inner form, .access-inner fieldset { display: grid; gap: 20px; }
 .passphrase label { margin-bottom: 8px; }
-.password-box { display: flex; align-items: center; color: #848291; position: relative; }
+.password-box { display: flex; align-items: center; color: #9e9eaa; position: relative; }
 .password-box > svg { position: absolute; left: 15px; pointer-events: none; }
 .password-box input { height: 50px; padding-inline: 44px; font-size: 16px; color: var(--ink); border-radius: 11px; }
-.password-box input::placeholder { color: #898694; font-size: 14px; }
+.password-box input::placeholder { color: #909099; font-size: 14px; }
 .password-box .icon { position: absolute; right: 8px; }
 .access-inner .primary { width: 100%; min-height: 50px; font-size: 16px; gap: 10px; border-radius: 11px; margin-top: 4px; }
 .access-inner .error { font-size: 14px; }
@@ -72,9 +57,9 @@
 
 @media (max-width: 800px) {
 	.access { grid-template-columns: 1fr; grid-template-rows: auto 1fr; padding: 0; align-content: start; }
-	.access-art { border-radius: 0 0 28px 28px; min-height: 108px; padding: 0; align-items: flex-start; }
+	.access-art { position: relative; height: auto; border: 0; border-bottom: 1px solid var(--line); min-height: 92px; padding: 0; align-items: flex-start; }
 	.access-art .logo { position: relative; top: auto; left: max(6vw, 24px); font-size: 22px; }
-	.vault-illustration { position: absolute; width: 164px; right: 2vw; bottom: -10px; }
+	.vault-illustration { position: absolute; width: 140px; right: 4vw; bottom: -12px; }
 	.art-caption, .access-icon { display: none; }
 	.access-panel { align-items: start; padding: clamp(32px, 8vh, 96px) max(6vw, 22px) 28px; }
 	.access-description { margin-bottom: 24px; }

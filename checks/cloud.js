@@ -101,7 +101,7 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		};
 		await context.route("**/*", intercept);
 		await useFixture(context, intercept, user);
-		await page.goto(origin);
+		await page.goto(origin + "/#login");
 		await page.getByText(user.email).waitFor();
 		return Object.assign(device, { page, intercept });
 	}

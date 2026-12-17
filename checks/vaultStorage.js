@@ -27,7 +27,7 @@ const loaded = await loadVault();
 assert.deepEqual(loaded, { wrappedVaultKey, encryptedVault });
 const recoveredKey = await unlockVaultKey(passphrase, loaded.wrappedVaultKey);
 assert.deepEqual(await decryptVault(loaded.encryptedVault, recoveredKey), sample);
-console.log("3/5  Saved and recovered all nine sample bookmarks, folders, tags and rules.");
+console.log("3/5  Saved and recovered all seven sample bookmarks, folders, tags and rules.");
 
 // Read the store directly to verify the record ID and catch accidental duplicates.
 async function storedIds() {

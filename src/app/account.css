@@ -6,8 +6,22 @@
 	padding-bottom: 18px;
 }
 .account-panel p { color: var(--soft); font-size: 13px; line-height: 1.5; }
-.account-panel p.error { color: #b3253b; }
-.account-panel > .secondary { min-height: 45px; }
+.account-panel p.error { color: #ff7185; }
+.account-panel > .secondary { min-height: 47px; color: #111; background: #eee; gap: 12px; }
+.account-panel > .secondary:hover { background: #fff; }
+.local-divider {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	margin: 0 0 18px;
+	font-size: 13px;
+	color: var(--soft);
+}
+.local-divider::before, .local-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.signup-alternative { text-align: center; font-size: 14px; color: var(--soft); }
+.signup-alternative a { color: var(--ink); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.signup-alternative a:hover { color: var(--accent); }
+.account-panel:has(> .secondary) { border: none; padding-bottom: 0; }
 .account-row {
 	display: flex;
 	align-items: center;
@@ -21,7 +35,7 @@
 .account-row > svg, .account-row button { color: var(--accent); }
 .account-row button { margin-left: auto; flex: none; font-size: 13px; font-weight: 650; }
 .account-row button:hover { text-decoration: underline; }
-.account-delete-link { color: #a32138; margin: 18px auto 0; font-size: 13px; min-height: 32px; }
+.account-delete-link { color: #ff7986; margin: 18px auto 0; font-size: 13px; min-height: 32px; }
 .account-delete-link:hover { text-decoration: underline; }
 .access-inner:has(.account-panel) .access-description { margin-bottom: 18px; }
 .access-inner:has(.account-panel) .access-demo { margin-top: 18px; padding-top: 12px; }

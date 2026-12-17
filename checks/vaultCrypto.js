@@ -27,7 +27,7 @@ console.log("2/5  Encrypting the same data twice produced different IVs and ciph
 
 const restoredVault = await decryptVault(structuredClone(encryptedVault), vaultKey);
 assert.deepEqual(restoredVault, originalVault, "Every field should survive encryption and decryption.");
-console.log("3/5  Restored all nine bookmarks, folders, tags, rules and Unicode notes.");
+console.log("3/5  Restored all seven bookmarks, folders, tags, rules and Unicode notes.");
 
 const wrongKey = await generateTestKey();
 await assert.rejects(decryptVault(encryptedVault, wrongKey), { name: "OperationError" });

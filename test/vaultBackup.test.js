@@ -27,7 +27,7 @@ test("preview is read-only and restoring into empty storage survives another unl
 	assert.deepEqual(await readVaultBackup(file), saved.snapshot);
 	await deleteVault();
 	const preview = await prepareVaultRestore(file, phrase, null);
-	assert.equal(preview.bookmarkCount, 9);
+	assert.equal(preview.bookmarkCount, saved.vault.bookmarks.length);
 	assert.equal(preview.tagCount, saved.vault.tags.length);
 	assert.equal(preview.folderCount, saved.vault.folders.length);
 	assert.equal(await loadVault(), undefined);

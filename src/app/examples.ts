@@ -4,25 +4,11 @@ import { parseLink } from "../utils/url.ts";
 // Fixed IDs and dates keep the initial page identical on the server and in the browser.
 const examples = [
 	[
-		"sunset",
-		"Lofi beats to focus and study",
-		"https://www.youtube.com/watch?v=jfKfPfyJRdk",
-		"Music",
-		"My coding playlist.",
-	],
-	[
 		"react",
 		"React source code",
 		"https://github.com/facebook/react",
 		"Development",
 		"Read how hooks work.",
-	],
-	[
-		"bauhaus",
-		"Bauhaus poster designs",
-		"https://www.pinterest.com/search/pins/?q=bauhaus%20posters",
-		"Design Inspiration",
-		"",
 	],
 	[
 		"mountains",
@@ -76,7 +62,6 @@ export function exampleVault(): Vault {
 		"Design",
 		"Development",
 		"Inspiration",
-		"Music",
 		"Travel",
 	].map(label);
 	const bookmarks = examples.map(

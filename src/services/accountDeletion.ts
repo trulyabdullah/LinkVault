@@ -41,7 +41,7 @@ async function finishRedirect(): Promise<VerifiedDeletion | null> {
 	const url = new URL(window.location.href);
 	const code = url.searchParams.get("code");
 	const failed = url.searchParams.has("error") || new URLSearchParams(url.hash.slice(1)).has("error");
-	if (code || failed) window.history.replaceState(window.history.state, "", url.pathname);
+	if (code || failed) window.history.replaceState(window.history.state, "", url.pathname + "#login");
 	let raw: string | null = null;
 	try {
 		raw = sessionStorage.getItem(pendingKey);

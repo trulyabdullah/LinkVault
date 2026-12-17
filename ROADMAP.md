@@ -6,7 +6,7 @@ Paste a link once, find it later, and keep its contents private. A bookmark belo
 
 ## Start here
 
-Run `npm run dev` in this folder and open the local URL printed by the development server. Use **Explore the demo** for nine temporary bookmarks, or **Create vault** to start an empty library in this browser. Pick a unique practice passphrase of at least 12 characters and keep a copy somewhere safe. Refreshing locks a saved vault. Use the same browser profile and address, including the port, to reopen it.
+Run `npm run dev` in this folder and open the local URL printed by the development server. Use **Try demo** for seven temporary bookmarks, or **Sign up** → **Create vault** to start an empty library in this browser. Pick a unique practice passphrase of at least 12 characters and keep a copy somewhere safe. Refreshing locks a saved vault. Use the same browser profile and address, including the port, to reopen it.
 
 **Try the local vault** — Save a public link with a tag and a note, mark it as a favorite, and refresh. Try a wrong passphrase, then enter the correct one and search for a word in your note. Clear the search and check Favorites. Use **Lock vault** when you finish.
 

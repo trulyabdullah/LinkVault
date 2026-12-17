@@ -1,3 +1,4 @@
+import { Brand } from "./Brand";
 import type { ReactNode } from "react";
 import { policyVersion } from "../services/eligibility";
 
@@ -8,7 +9,7 @@ export function Contact() {
 
 export function PolicyPage({ title, children }: { title: string; children: ReactNode }) {
 	return <main className="policy-page">
-		<a href="/">← LinkVault</a>
+		<Brand />
 		<h1>{title}</h1>
 		<p>Last updated <time dateTime={policyVersion}>17 December 2026</time> · LinkVault, India · <Contact /></p>
 		{children}

@@ -1,7 +1,8 @@
+import { Brand } from "./Brand";
 import { PolicyLinks } from "./Policies";
 import { useState, type FormEvent } from "react";
 import {
-	ArrowRight, Cloud, FileUp, Link2, LoaderCircle, LockKeyhole,
+	ArrowRight, Cloud, FileUp, LoaderCircle, LockKeyhole,
 	Monitor, RefreshCw, ShieldCheck,
 } from "lucide-react";
 import {
@@ -23,6 +24,7 @@ import "./cloud.css";
 export type AccessScreen = "checking" | "create" | "locked" | "unavailable";
 
 type Props = {
+	entry: "signup" | "login";
 	mode: AccessScreen;
 	account: ReturnType<typeof useAccount>;
 	cloud: CloudStore | null;
@@ -37,7 +39,7 @@ type Props = {
 };
 
 export function VaultAccess({
-	mode, account, cloud, status, storageError, switchVault, hasRecovery, onOpen, onUpdated, onDemo, onRetry,
+	entry, mode, account, cloud, status, storageError, switchVault, hasRecovery, onOpen, onUpdated, onDemo, onRetry,
 }: Props) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
@@ -46,10 +48,12 @@ export function VaultAccess({
 	const [deleting, setDeleting] = useState(false);
 	const [pending, setPending] = useState<PendingRecovery | null>(null);
 	const creating = mode === "create";
+	const signingIn = entry === "login" && !!account && !account.identity && creating;
 	const store = cloud ?? localStore;
 
 	const accountPanel = <>
 		<AccountControls account={account} disabled={busy} />
+		{account && !account.identity && !signingIn && <div className="local-divider">Or use this browser only</div>}
 		{account?.identity && <div role="group" aria-label="Vault location" className="vault-picker">
 			<button aria-pressed={!cloud} disabled={busy} onClick={() => switchVault(false)}>
 				<Monitor size={16} /> This browser
@@ -95,11 +99,11 @@ export function VaultAccess({
 
 	return <main className="access">
 		<section className="access-art" aria-label="LinkVault">
-			<div className="logo"><span><Link2 size={25} strokeWidth={2.6} /></span>LinkVault</div>
+			<Brand />
 			<div className="vault-illustration" aria-hidden />
 			<div className="art-caption">
-				<h2>Every link in its place.</h2>
-				<p>Paste a link to sort it by site. Add tags and notes to find it again.</p>
+				<h2>Your links, locked away<span>.</span></h2>
+				<p>Your passphrase stays on this device, even when you sync.</p>
 			</div>
 		</section>
 
@@ -117,41 +121,48 @@ export function VaultAccess({
 				</> : <>
 					<span className="access-icon">{creating ? <ShieldCheck /> : <LockKeyhole />}</span>
 					<h1>{cloud ? creating ? "Create a cloud vault" : "Unlock cloud vault"
-						: creating ? "Create your vault" : "Unlock your vault"}</h1>
+						: signingIn ? "Log in to LinkVault" : creating ? "Create your vault" : "Unlock your vault"}</h1>
 					<p className="access-description">{cloud ? creating
 						? "Start a new encrypted vault for this account. To copy an existing vault, open This browser first."
 						: "Enter your vault passphrase to decrypt your synced bookmarks on this device."
+						: signingIn ? "Continue with the Google account you used to set up your cloud vault."
+						: creating && account && !account.identity
+						? "Use Google for sync or choose a passphrase to keep your bookmarks on this device."
 						: creating
 						? "Choose a passphrase to encrypt your bookmarks in this browser."
 						: "Enter your passphrase to open the bookmarks saved in this browser."}</p>
 					{accountPanel}
 					{cloud && status.message && <p className="cloud-note" role="status">{status.message}</p>}
-					<form onSubmit={submit} aria-busy={busy} onInput={() => setError("")}>
-						<fieldset disabled={busy}>
-							<PassphraseField label="Passphrase" name="passphrase" creating={creating} />
-							{creating && <>
-								<PassphraseField label="Confirm passphrase" name="confirmation" creating />
-								<label className="key-check">
-									<input name="enableRecovery" type="checkbox" defaultChecked />
-									Set up a recovery key
-								</label>
-							</>}
-						</fieldset>
-						{error && <p role="alert" className="error">{error}</p>}
-						<button disabled={busy} className="primary" type="submit">
-							{busy ? <><LoaderCircle className="spinning" size={18} />{creating ? "Creating vault…" : "Unlocking…"}</>
-								: <>{cloud ? creating ? "Create cloud vault" : "Unlock cloud vault"
-									: creating ? "Create vault" : "Unlock vault"}<ArrowRight size={18} /></>}
-						</button>
-					</form>
-					{!creating && hasRecovery && <button className="recovery-link" disabled={busy}
-						onClick={() => setResetting(true)}>Use recovery key</button>}
-					<p className="access-note"><LockKeyhole size={15} />{cloud
-						? "Your passphrase stays on this device. This account’s cloud vault is separate from the browser-only vault."
-						: creating
-						? "Only a saved recovery key can reset a forgotten passphrase. Back up your vault before clearing site data."
-						: hasRecovery ? "Your vault locks after 15 minutes of inactivity. Use your recovery key to reset a forgotten passphrase."
-							: "No recovery key is set up. Unlock with your passphrase to enable recovery in Local vault."}</p>
+					{signingIn ? <p className="signup-alternative">
+						New here? <a href="#signup">Create your vault <ArrowRight size={15} /></a>
+					</p> : <>
+						<form onSubmit={submit} aria-busy={busy} onInput={() => setError("")}>
+							<fieldset disabled={busy}>
+								<PassphraseField label="Passphrase" name="passphrase" creating={creating} />
+								{creating && <>
+									<PassphraseField label="Confirm passphrase" name="confirmation" creating />
+									<label className="key-check">
+										<input name="enableRecovery" type="checkbox" defaultChecked />
+										Set up a recovery key
+									</label>
+								</>}
+							</fieldset>
+							{error && <p role="alert" className="error">{error}</p>}
+							<button disabled={busy} className="primary" type="submit">
+								{busy ? <><LoaderCircle className="spinning" size={18} />{creating ? "Creating vault…" : "Unlocking…"}</>
+									: <>{cloud ? creating ? "Create cloud vault" : "Unlock cloud vault"
+										: creating ? "Create vault" : "Unlock vault"}<ArrowRight size={18} /></>}
+							</button>
+						</form>
+						{!creating && hasRecovery && <button className="recovery-link" disabled={busy}
+							onClick={() => setResetting(true)}>Use recovery key</button>}
+						<p className="access-note"><LockKeyhole size={15} />{cloud
+							? "Your passphrase stays on this device. This account’s cloud vault is separate from the browser-only vault."
+							: creating
+							? "Only a saved recovery key can reset a forgotten passphrase. Back up your vault before clearing site data."
+							: hasRecovery ? "Your vault locks after 15 minutes of inactivity. Use your recovery key to reset a forgotten passphrase."
+								: "No recovery key is set up. Unlock with your passphrase to enable recovery in Local vault."}</p>
+					</>}
 				</>}
 				{mode !== "checking" && mode !== "locked" &&
 					<div className="access-demo">

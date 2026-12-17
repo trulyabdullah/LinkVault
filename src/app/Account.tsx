@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { LogIn, LogOut, UserRound } from "lucide-react";
+import { SiteMark } from "./Brand";
+import { LogOut, UserRound } from "lucide-react";
 import {
 	accountsEnabled, currentUser, listenForAccountChanges, signInWithGoogle, signOutOfBrowser,
 } from "../services/account";
@@ -129,12 +130,12 @@ export function AccountControls({ account, disabled }: Props) {
 				<LogOut size={15} /> Sign out
 			</button>
 		</div> : <button className="secondary" disabled={disabled || pending} type="button" onClick={() => setChecking(true)}>
-			<LogIn size={17} /> {pending ? "Connecting…" : "Continue with Google"}
+			<SiteMark site="Google" /> {pending ? "Connecting…" : "Continue with Google"}
 		</button>}
 		{checking && !identity && <SignInGate close={() => setChecking(false)}
 			continueLogin={() => { setChecking(false); void handleAccount(); }} />}
 		{error ? <p className="error" role="alert">{error}</p>
 			: account.notice ? <p role="status">{account.notice}</p>
-			: !identity && <p>Sign in to access an encrypted cloud vault, or continue locally.</p>}
+			: null}
 	</section>;
 }

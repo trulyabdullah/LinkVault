@@ -65,6 +65,17 @@ export async function checkAccounts(browser, origin) {
 	try {
 		const page = await context.newPage();
 		await page.goto(origin);
+		const menu = button(page, "Navigation menu");
+		await menu.click();
+		await page.getByRole("link", { name: "Security", exact: true }).click();
+		assert.equal(await menu.getAttribute("aria-expanded"), "false");
+		await page.goBack();
+		await page.getByRole("link", { name: "Log in" }).click();
+		await page.getByRole("heading", { name: "Log in to LinkVault" }).waitFor();
+		await page.getByRole("link", { name: "Create your vault" }).click();
+		await button(page, "Create vault").waitFor();
+		await page.goBack();
+		await page.getByRole("heading", { name: "Log in to LinkVault" }).waitFor();
 		const signIn = button(page, "Continue with Google");
 		await signIn.waitFor();
 		if (process.env.VAULT_SCREENSHOTS) {
@@ -86,12 +97,12 @@ export async function checkAccounts(browser, origin) {
 		assert.deepEqual(calls, []);
 		await signInAsAdult();
 		await page.getByText(/sign-in didn’t finish/).waitFor();
-		assert.equal(page.url(), origin + "/");
+		assert.equal(page.url(), origin + "/#login");
 		assert.ok(!(await page.locator("body").innerText()).includes("test-detail"));
 		cancel = false;
 		await signInAsAdult();
 		await page.getByText(user.email).waitFor();
-		assert.equal(page.url(), origin + "/");
+		assert.equal(page.url(), origin + "/#login");
 		await page.reload();
 		await page.getByText(user.email).waitFor();
 		const signedInState = await context.storageState();
@@ -106,7 +117,7 @@ export async function checkAccounts(browser, origin) {
 		await button(page, "Create vault").click();
 		await button(page, "Lock vault").waitFor();
 		const secondTab = await context.newPage();
-		await secondTab.goto(origin);
+		await secondTab.goto(origin + "/#login");
 		await secondTab.getByText(user.email).waitFor();
 		await button(secondTab, "Unlock vault").waitFor();
 		await button(secondTab, "Sign out").click();

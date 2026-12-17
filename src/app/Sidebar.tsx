@@ -1,4 +1,5 @@
-import { ChevronDown, Settings, Bookmark, Ellipsis, Folder, Info, Link2, Monitor, Plus, ShieldCheck, Star, Tag } from "lucide-react";
+import { Brand } from "./Brand";
+import { ChevronDown, Settings, Bookmark, Ellipsis, Folder, Info, Monitor, Plus, ShieldCheck, Star, Tag } from "lucide-react";
 import { useMemo } from "react";
 import type { Vault } from "../types/vault";
 import type { Collection } from "../services/organize";
@@ -33,7 +34,7 @@ export function Sidebar({ vault, current, choose, open, demo, cloud, collapsed, 
 		return { folders, tags };
 	}, [vault.bookmarks]);
 	return <nav className="sidebar" aria-label="Library">
-		<div className="logo"><span><Link2 size={25} strokeWidth={2.6} /></span>LinkVault</div>
+		<Brand />
 		<div className="nav-scroll">
 			{libraryViews.map(({ name, matches, icon }) => {
 				const Icon = icons[icon];

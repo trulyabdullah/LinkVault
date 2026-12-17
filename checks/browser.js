@@ -17,7 +17,7 @@ const headers = Object.fromEntries((await readFile(resolve(root, "_headers"), "u
 }));
 const types = {
 	".html": "text/html", ".css": "text/css", ".js": "text/javascript",
-	".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain",
+	".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain",
 };
 const server = createServer(async (request, response) => {
 	try {
@@ -96,7 +96,7 @@ async function checkBackups(page, browser) {
 		await button(restored, "Replace vault").waitFor();
 	}
 
-	await restored.goto(origin);
+	await restored.goto(origin + "/#signup");
 	await button(restored, "Restore backup").click();
 	await screenshot(restored, "restore");
 	await verify(buffer.subarray(0, 12));
@@ -164,7 +164,7 @@ async function checkSecurity(browser) {
 			checkLocalRequest(request, errors);
 		});
 		const page = await context.newPage();
-		await page.goto(origin);
+		await page.goto(origin + "/#signup");
 		return page;
 	}
 	const page = await freshProfile(1280);
@@ -241,7 +241,7 @@ async function checkSecurity(browser) {
 	assert.ok(!buffer.includes(key) && !buffer.includes(phrase) && !buffer.includes(title));
 	await button(dialog, "Close").click();
 	const otherTab = await page.context().newPage();
-	await otherTab.goto(origin);
+	await otherTab.goto(origin + "/#login");
 	await unlock(otherTab);
 	await button(otherTab, "Edit " + title).waitFor();
 
@@ -368,15 +368,26 @@ try {
 	});
 	const page = await context.newPage();
 	await page.goto(origin);
-	await button(page, "Create vault").waitFor();
+	await page.getByRole("link", { name: "Try demo" }).waitFor();
 	await page.evaluate(() => document.fonts.ready);
+	await screenshot(page, "landing");
+	await page.getByRole("button", { name: /Quick search/ }).click();
+	await page.locator("#feature-preview").getByText("NASA live streams").waitFor();
+	await page.getByRole("link", { name: "Try demo" }).click();
+	await button(page, "Exit demo").waitFor();
+	assert.equal(await page.locator("article").count(), 7);
+	assert.doesNotMatch(await page.locator("body").innerText(), /lofi|music|pinterest/i);
+	await screenshot(page, "demo");
+	await button(page, "Exit demo").click();
+	await page.getByRole("link", { name: "Sign up", exact: true }).click();
+	await button(page, "Create vault").waitFor();
 	await screenshot(page, "create");
 	await page.setViewportSize({ width: 390, height: 844 });
 	await screenshot(page, "phone");
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
 	await page.setViewportSize({ width: 1366, height: 840 });
 	await button(page, "Explore the demo").click();
-	assert.equal(await page.locator("article").count(), 9);
+	assert.equal(await page.locator("article").count(), 7);
 	await button(page, "Exit demo").click();
 	await field(page, "Passphrase").fill(phrase);
 	await field(page, "Confirm passphrase").fill("different words");
@@ -446,7 +457,7 @@ try {
 	await checkBackups(page, browser);
 
 	const otherTab = await context.newPage();
-	await otherTab.goto(origin);
+	await otherTab.goto(origin + "/#login");
 	await unlock(otherTab);
 	await button(otherTab, "Favorite " + title).waitFor();
 	await button(page, "Favorite " + title).click();
@@ -476,7 +487,7 @@ try {
 	await blocked.addInitScript(() => {
 		IDBFactory.prototype.open = () => { throw new DOMException("Test denied storage", "SecurityError"); };
 	});
-	await blocked.goto(origin);
+	await blocked.goto(origin + "/#signup");
 	await button(blocked, "Try again").waitFor();
 	assert.equal(await button(blocked, "Create vault").count(), 0);
 	await blocked.close();

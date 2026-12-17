@@ -43,4 +43,4 @@ assert.deepEqual(await decryptVault(savedVault, recoveredKey), vault);
 await assert.rejects(unlockVaultKey("wrong practice phrase", savedKey), { name: "OperationError" });
 new Uint8Array(savedVault.ciphertext)[0] ^= 1;
 await assert.rejects(decryptVault(savedVault, recoveredKey), { name: "OperationError" });
-console.log("3/3  Restored all nine bookmarks and rejected a wrong passphrase and a damaged copy.");
+console.log("3/3  Restored all seven bookmarks and rejected a wrong passphrase and a damaged copy.");

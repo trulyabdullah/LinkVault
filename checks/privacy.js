@@ -11,8 +11,9 @@ const id = "M7lc1UVf-VE";
 
 async function makeSample() {
 	const base = exampleVault();
+	const video = base.bookmarks.find(bookmark => bookmark.platform === "YouTube");
 	const bookmarks = Array.from({ length: 5000 }, (_, index) => ({
-		...base.bookmarks[0], title: "Sample " + index, id: "b-" + index,
+		...video, title: "Sample " + index, id: "b-" + index,
 		url: "https://www.youtube.com/watch?v=" + id + "&t=" + index + (index === 2 ? "&long=" + "x".repeat(8000) : ""),
 		notes: "Never transmit this test note. ".repeat(5),
 		tagIds: index % 2 ? ["example-Design"] : ["example-Design", "example-Development"],
@@ -65,7 +66,7 @@ export async function checkPrivacy(browser, origin) {
 			assert.ok(await page.locator("h1").isVisible());
 			assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 		}
-		await page.goto(origin);
+		await page.goto(origin + "/#login");
 		await button(page, "Got it").click();
 		await button(page, "Cookies").click();
 		await button(page, "Got it").waitFor();

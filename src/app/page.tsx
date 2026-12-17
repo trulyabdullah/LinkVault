@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Vault } from "../types/vault";
 import { localStore } from "../services/vaultStorage";
 import { CloudStore, initialSync } from "../services/cloudStore";
 import { cloudErrorMessage } from "../services/cloudVault";
@@ -10,16 +9,54 @@ import { Dashboard } from "./Dashboard";
 import { useAccount } from "./Account";
 import { ConfirmDeletionDialog } from "./DeleteAccountDialog";
 import { VaultAccess, type AccessScreen } from "./VaultAccess";
+import { Landing } from "./Landing";
 import { exampleVault } from "./examples";
 
 type Screen =
 	| { kind: AccessScreen; hasRecovery?: boolean; error?: string }
-	| { kind: "demo"; vault: Vault }
+	| { kind: "demo" }
 	| { kind: "open"; session: VaultSession };
 
 const IDLE_TIMEOUT = 15 * 60 * 1000;
 
+type Entry = "login" | "signup";
+
 export default function Home() {
+	const [view, setView] = useState<Entry | "demo" | "home">("home");
+
+	useEffect(() => {
+		function navigate() {
+			const { hash, searchParams } = new URL(window.location.href);
+			// OAuth returns to the site's root. Let useAccount consume the callback first.
+			if (searchParams.has("code") || searchParams.has("error") ||
+				new URLSearchParams(hash.slice(1)).has("error")) {
+				setView("login");
+			} else {
+				setView(hash === "#demo" ? "demo" : hash === "#signup" ? "signup"
+					: hash === "#login" ? "login" : "home");
+			}
+		}
+		navigate();
+		window.addEventListener("hashchange", navigate);
+		return () => window.removeEventListener("hashchange", navigate);
+	}, []);
+
+	useEffect(() => {
+		if (view !== "home") window.scrollTo(0, 0);
+		else document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+	}, [view]);
+
+	if (view === "home") return <Landing />;
+	if (view === "demo") return <Demo onExit={() => { window.location.hash = "home"; }} />;
+	return <VaultApp entry={view} />;
+}
+
+function Demo({ onExit }: { onExit: () => void }) {
+	const [vault, setVault] = useState(exampleVault);
+	return <Dashboard vault={vault} onChange={async next => setVault(next)} onExit={onExit} />;
+}
+
+function VaultApp({ entry }: { entry: Entry }) {
 	const [generation, setGeneration] = useState(0);
 	const lock = useCallback(() => setGeneration((value) => value + 1), []);
 	const account = useAccount(lock);
@@ -28,6 +65,7 @@ export default function Home() {
 	return (
 		<>
 			<Workspace
+				entry={entry}
 				key={(owner ?? "local") + generation}
 				account={account}
 				lock={lock}
@@ -46,11 +84,12 @@ export default function Home() {
 }
 
 type WorkspaceProps = {
+	entry: Entry;
 	account: ReturnType<typeof useAccount>;
 	lock: () => void;
 };
 
-function Workspace({ account, lock }: WorkspaceProps) {
+function Workspace({ account, lock, entry }: WorkspaceProps) {
 	const owner = account?.identity?.id;
 	const preference = "linkvault:cloud:" + owner;
 	const [useCloud, setUseCloud] = useState(() => {
@@ -70,6 +109,7 @@ function Workspace({ account, lock }: WorkspaceProps) {
 	}
 	return (
 		<VaultView
+			entry={entry}
 			key={String(useCloud)}
 			account={account}
 			lock={lock}
@@ -80,6 +120,7 @@ function Workspace({ account, lock }: WorkspaceProps) {
 }
 
 function VaultView({
+	entry,
 	account,
 	lock,
 	cloudOwner,
@@ -228,15 +269,7 @@ function VaultView({
 		};
 	}, [screen.kind, lock]);
 
-	if (screen.kind === "demo") {
-		return (
-			<Dashboard
-				vault={screen.vault}
-				onExit={lock}
-				onChange={async (vault) => setScreen({ kind: "demo", vault })}
-			/>
-		);
-	}
+	if (screen.kind === "demo") return <Demo onExit={lock} />;
 
 	if (screen.kind === "open") {
 		return (
@@ -262,6 +295,7 @@ function VaultView({
 
 	return (
 		<VaultAccess
+			entry={entry}
 			key={screen.kind}
 			mode={screen.kind}
 			hasRecovery={!!screen.hasRecovery}
@@ -272,7 +306,7 @@ function VaultView({
 			status={status}
 			onOpen={open}
 			onUpdated={credentialsChanged}
-			onDemo={() => setScreen({ kind: "demo", vault: exampleVault() })}
+			onDemo={() => setScreen({ kind: "demo" })}
 			onRetry={lock}
 		/>
 	);

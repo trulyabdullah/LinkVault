@@ -1,3 +1,4 @@
+import { SiteMark } from "./Brand";
 import { useState, useEffect } from "react";
 import { loadPreview, type Preview } from "../services/previews";
 import { ExternalLink, Pencil, Star, StickyNote } from "lucide-react";
@@ -31,13 +32,13 @@ export function BookmarkCard({ item, folder, tags, onEdit, onStar, onTag, vaultK
 	return <article className="card">
 		<a className="bookmark" href={item.originalUrl ?? item.url} target="_blank" rel="noopener noreferrer" title={"Open " + item.title}>
 			<div aria-hidden="true" className={"cover " + (cover || "auto color" + host.length % 6)}>
-				{preview?.image ? <img className="preview-img" src={preview.image} alt="" /> : !cover && <span>{initial}</span>}
+				{preview?.image ? <img className="preview-img" src={preview.image} alt="" /> : !cover && <SiteMark site={item.platform} fallback={initial} />}
 				{cover === "type" && <span>Aa</span>}
 				{cover === "next" && <span>NEXT.js</span>}
-				<ExternalLink size={17} />
+				<ExternalLink className="open-link" size={17} />
 			</div>
 			<div className="details">
-				<div className="domain"><span className="truncate">{host}</span>
+				<div className="domain"><SiteMark site={item.platform} size={14} /><span className="truncate">{host}</span>
 					{item.notes && <StickyNote aria-label="Has notes" size={14} />}
 				</div>
 				<h2 className="truncate">{item.title}</h2>

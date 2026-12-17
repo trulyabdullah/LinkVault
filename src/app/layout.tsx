@@ -1,11 +1,14 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/dm-sans";
 import "./globals.css";
 import "./privacy.css";
 
+export const viewport: Viewport = { colorScheme: "dark", themeColor: "#000000" };
+
 export const metadata: Metadata = {
-	title: "LinkVault",
-	description: "Save links and organize them by website, folder and tag.",
+	title: "LinkVault — Private bookmarks",
+	icons: { icon: "/mark.svg" },
+	description: "Save links in an encrypted vault. Sort by site, search with tags and sync across your devices.",
 	referrer: "no-referrer",
 };
 

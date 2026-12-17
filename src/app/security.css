@@ -19,7 +19,7 @@
 }
 .key-card code {
 	background: var(--tint);
-	color: #382481;
+	color: #ffc3c8;
 	padding: 14px;
 	text-align: center;
 	font: 600 16px/1.8 ui-monospace, monospace;

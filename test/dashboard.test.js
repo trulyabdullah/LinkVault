@@ -58,3 +58,13 @@ test("clearing examples keeps user bookmarks, their folders, rules and tags", ()
 	assert.equal(vault.rules[0].folderId, result.bookmark.folderId);
 	assert.deepEqual(clearExamples(sample), createVault());
 });
+
+test("the temporary library has seven bookmarks and only the folders and tags they use", () => {
+	const demo = exampleVault();
+	assert.equal(demo.bookmarks.length, 7);
+	assert.doesNotMatch(JSON.stringify(demo), /lofi|music|pinterest|bauhaus/i);
+	for (const folder of demo.folders)
+		assert.ok(demo.bookmarks.some(item => item.folderId === folder.id));
+	for (const tag of demo.tags)
+		assert.ok(demo.bookmarks.some(item => item.tagIds.includes(tag.id)));
+});

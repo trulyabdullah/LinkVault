@@ -4,8 +4,9 @@
     "description": "A personal bookmark organizer with automatic site folders.",
     "private": true,
     "scripts": {
-        "dev": "next dev --hostname 127.0.0.1",
+        "dev": "node --env-file-if-exists=.env.local server/dev.js",
         "build": "next build",
+        "postbuild": "node server/buildHeaders.js",
         "test": "node --test",
         "test:cloud": "node checks/runCloud.js",
         "typecheck": "tsc --noEmit",
@@ -26,7 +27,6 @@
     },
     "dependencies": {
         "@fontsource-variable/dm-sans": "^5.3.1",
-        "@supabase/supabase-js": "^2.120.1",
         "hash-wasm": "4.13.0",
         "lucide-react": "^1.92.0",
         "next": "^16.5.1",

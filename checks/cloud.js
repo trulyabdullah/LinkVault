@@ -1,3 +1,4 @@
+import { useFixture } from "./fixtureApi.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -52,7 +53,7 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		const device = { offline: false, dropResponse: false, corrupt: false };
 		const page = await context.newPage();
 		page.on("pageerror", error => errors.push(error.message));
-		await context.route("**/*", async route => {
+		const intercept = async route => {
 			const request = route.request();
 			const url = new URL(request.url());
 			if (url.origin === origin) return route.continue();
@@ -97,10 +98,12 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 				return route.abort("connectionclosed");
 			}
 			return reply([metadata], request.method() === "POST" ? 201 : 200);
-		});
+		};
+		await context.route("**/*", intercept);
+		await useFixture(context, intercept, user);
 		await page.goto(origin);
 		await page.getByText(user.email).waitFor();
-		return Object.assign(device, { page });
+		return Object.assign(device, { page, intercept });
 	}
 
 	try {
@@ -277,7 +280,7 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		await button(first, "Cloud vault").click();
 		await unlock(first, replacement);
 		await synced(first);
-		await checkDeletion(first, { origin, endpoint, user, signedInState, title, phrase });
+		await checkDeletion(first, { origin, endpoint, user, signedInState, title, phrase, intercept: laptop.intercept });
 		for (const context of contexts.splice(0)) await context.close();
 		row = null;
 		const empty = await device(375);

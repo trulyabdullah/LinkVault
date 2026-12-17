@@ -1,3 +1,4 @@
+import { fetchPreview, savePreview, videoId } from "../services/previews";
 import {
 	useEffect,
 	useRef,
@@ -30,6 +31,7 @@ export type Panel =
 	| {
 			kind:
 				| "session"
+				| "settings"
 				| "menu"
 				| "deleteAccount"
 				| "restore"
@@ -232,29 +234,63 @@ export function NameForm({
 }
 
 export function BookmarkForm({
+	scope, vaultKey,
 	panel,
 	vault,
 	apply,
 	close,
 	saving,
 	saveError,
-}: FormProps<LinkPanel>) {
+}: FormProps<LinkPanel> & { scope: string; vaultKey: CryptoKey | undefined }) {
 	const [item, setItem] = useState(panel.item);
-	const [url, setUrl] = useState(item?.url ?? panel.url ?? "");
+	const [url, setUrl] = useState(item?.originalUrl ?? item?.url ?? panel.url ?? "");
 	const [title, setTitle] = useState(item?.title ?? "");
 	const [notes, setNotes] = useState(item?.notes ?? "");
 	const [folder, setFolder] = useState(item?.folderId ?? "");
 	const [tags, setTags] = useState(item?.tagIds ?? []);
 	const [error, setError] = useState("");
 	const [deleting, setDeleting] = useState(false);
+	const [previewEnabled, setPreviewEnabled] = useState(item ? !!item.previewId : vault.previewDefault === "always");
+	const [refresh, setRefresh] = useState(false);
+	const [fetching, setFetching] = useState(false);
+	const task = useRef<AbortController | null>(null);
+	useEffect(() => () => task.current?.abort(), []);
 	const link = parseLink(url);
+	const supported = !!videoId(url);
+	const existingPreview = item && item.url === link?.url && item.previewId;
+	async function commit(next: Vault, id: string, message: string, showAll = false) {
+		let previewId = previewEnabled && supported ? existingPreview || undefined : undefined;
+		if (vaultKey && supported && previewEnabled && (!previewId || refresh)) {
+			const controller = new AbortController();
+			task.current = controller;
+			setFetching(true);
+			try {
+				const preview = await fetchPreview(url, controller.signal);
+				if (controller.signal.aborted) return;
+				if (preview) previewId = await savePreview(scope, vaultKey, preview);
+				else message += " · Preview unavailable";
+			} catch { message += " · Preview unavailable"; }
+			if (controller.signal.aborted) return;
+			setFetching(false);
+		}
+		const bookmarks = next.bookmarks.map(b => {
+			if (b.id !== id) return b;
+			const updated = { ...b };
+			if (previewId) updated.previewId = previewId;
+			else delete updated.previewId;
+			return updated;
+		});
+		await apply({ ...next, bookmarks }, message, showAll);
+	}
 	const destination = link && destinationFor(vault, link);
 	const existing = findBookmarkByURL(vault, url);
 	const duplicate = existing && existing.id !== item?.id ? existing : null;
 
 	function editExisting(bookmark: Bookmark) {
 		setItem(bookmark);
-		setUrl(bookmark.url);
+		setUrl(bookmark.originalUrl ?? bookmark.url);
+		setPreviewEnabled(!!bookmark.previewId);
+		setRefresh(false);
 		setTitle(bookmark.title);
 		setNotes(bookmark.notes);
 		setFolder(bookmark.folderId);
@@ -279,7 +315,7 @@ export function BookmarkForm({
 					tagIds: tags,
 					folderId: folder,
 				});
-				apply(updated, "Bookmark updated");
+				void commit(updated, item.id, "Bookmark updated");
 			} else {
 				const result = saveBookmark(vault, {
 					url,
@@ -305,7 +341,7 @@ export function BookmarkForm({
 						const name = next.folders.find(
 							(f) => f.id === saved.folderId,
 						)!.name;
-						apply(next, "Saved to " + name, true);
+						void commit(next, saved.id, "Saved to " + name, true);
 					}
 				}
 			}
@@ -325,7 +361,7 @@ export function BookmarkForm({
 			}
 			close={close}
 		>
-			<form onSubmit={submit} inert={saving}>
+			<form onSubmit={submit} inert={saving || fetching}>
 				{deleting ? (
 					<p>Delete “{item?.title}” from your bookmarks?</p>
 				) : (
@@ -339,6 +375,9 @@ export function BookmarkForm({
 								autoComplete="off"
 								onChange={(e) => {
 									setUrl(e.target.value);
+									setRefresh(false);
+									setPreviewEnabled(e.target.value === (item?.originalUrl ?? item?.url) ?
+										!!item?.previewId : vault.previewDefault === "always");
 									setError("");
 									if (!item) setFolder("");
 								}}
@@ -426,6 +465,21 @@ export function BookmarkForm({
 								placeholder="What do you want to remember?"
 							/>
 						</label>
+						{vaultKey && <div className="preview-choice">
+							<label className="gate-check">
+								<input type="checkbox" disabled={!supported} checked={supported && previewEnabled}
+									onChange={e => setPreviewEnabled(e.target.checked)} />
+								Fetch link preview
+							</label>
+							<small>{supported ? "YouTube and its image service receive the video ID and your IP address. Your title stays unchanged."
+								: "Available for public YouTube videos. Other links use a local cover."}</small>
+							{supported && previewEnabled && <small>The encrypted preview stays on this device for seven days. Use refresh to get it on another device.</small>}
+							{existingPreview && previewEnabled && <label className="gate-check">
+								<input type="checkbox" checked={refresh} onChange={e => setRefresh(e.target.checked)} />
+								Refresh on save
+							</label>}
+							{existingPreview && !previewEnabled && <small>Saving removes this preview.</small>}
+						</div>}
 						{vault.tags.length > 0 && (
 							<fieldset>
 								<legend>Tags</legend>
@@ -487,7 +541,7 @@ export function BookmarkForm({
 						className={deleting ? "primary danger" : "primary"}
 						disabled={!deleting && !!duplicate}
 					>
-						{saving
+						{fetching ? "Fetching…" : saving
 							? "Saving…"
 							: deleting
 								? "Delete"

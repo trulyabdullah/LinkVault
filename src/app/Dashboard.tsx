@@ -1,3 +1,5 @@
+import { Settings } from "./Settings";
+import { cleanPreviews } from "../services/previews";
 import { useEffect, useRef, useState } from "react";
 import {
 	ArrowDownWideNarrow,
@@ -47,6 +49,7 @@ type DashboardProps = {
 		pullLatest: (signal: AbortSignal) => Promise<Vault | undefined>;
 		switchVault: (cloud: boolean) => void;
 		snapshot: VaultSession["snapshot"];
+		vaultKey: CryptoKey;
 		onUpdated: (session: VaultSession) => void;
 	};
 	onChange: (next: Vault) => Promise<void>;
@@ -58,6 +61,11 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 	const [saving, setSaving] = useState(false);
 	const [saveError, setSaveError] = useState("");
 	const [selection, setSelection] = useState(all);
+	const [collapsed, setCollapsed] = useState({ folders: false, tags: false });
+	const [tagIds, setTagIds] = useState<string[]>([]);
+	const activeTags = tagIds.filter(id => vault.tags.some(tag => tag.id === id));
+	const scope = local?.cloud?.ownerId ?? "local";
+	const [limit, setLimit] = useState(100);
 	const [query, setQuery] = useState("");
 	const [sort, setSort] = useState("Newest first");
 	const [list, setList] = useState(false);
@@ -68,6 +76,9 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 	} | null>(null);
 	const search = useRef<HTMLInputElement>(null);
 	const pullLatest = local?.pullLatest;
+	useEffect(() => {
+		if (local) void cleanPreviews(scope, new Set()).catch(() => {});
+	}, [scope, demo]);
 	const readyForUpdate =
 		local?.status.state === "newer" &&
 		!saving &&
@@ -138,15 +149,17 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 	const view = libraryViews.find((item) => item.name === id);
 	const heading =
 		kind === "view" ? id : vault[kind].find((item) => item.id === id)?.name;
-	const folderName = (item: Bookmark) =>
-		vault.folders.find((f) => f.id === item.folderId)!.name;
+	const folders = new Map(vault.folders.map(f => [f.id, f.name]));
+	const folderName = (item: Bookmark) => folders.get(item.folderId)!;
 	const tags = vault.tags.map((tag, index) => ({ ...tag, color: index % 6 }));
+	const tagById = new Map(tags.map(tag => [tag.id, tag]));
 	const tagsFor = (item: Bookmark) =>
-		tags.filter((t) => item.tagIds.includes(t.id));
+		item.tagIds.map(id => tagById.get(id)!);
 	const visible = vault.bookmarks.filter((item) => {
 		if (kind === "view" && !view?.matches(item)) return false;
 		if (kind === "folders" && item.folderId !== id) return false;
-		if (kind === "tags" && !item.tagIds.includes(id)) return false;
+		if (!activeTags.every(tag => item.tagIds.includes(tag))) return false;
+		if (!query.trim()) return true;
 		return matchesSearch(
 			item,
 			folderName(item),
@@ -162,8 +175,15 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 	});
 
 	function choose(next: Selection) {
-		setSelection(next);
-		setQuery("");
+		setLimit(100);
+		if (next.kind === "tags") {
+			setTagIds(activeTags.includes(next.id) ? activeTags.filter(id => id !== next.id) : [...activeTags, next.id]);
+			if (selection.id === "Untagged") setSelection(all);
+		} else {
+			setTagIds([]);
+			setSelection(next);
+			setQuery("");
+		}
 		setPanel(null);
 	}
 
@@ -173,6 +193,11 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 		setSaveError("");
 		try {
 			await onChange(next);
+			if (local) {
+				const kept = new Set(next.bookmarks.map(b => b.previewId));
+				const removed = new Set(vault.bookmarks.flatMap(b => b.previewId && !kept.has(b.previewId) ? [b.previewId] : []));
+				if (removed.size) void cleanPreviews(scope, removed).catch(() => {});
+			}
 		} catch (error) {
 			setSaveError(
 				error instanceof VaultConflictError
@@ -213,6 +238,9 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 		<Sidebar
 			vault={vault}
 			current={selection}
+			collapsed={collapsed}
+			toggle={group => setCollapsed(old => ({ ...old, [group]: !old[group] }))}
+			activeTags={activeTags}
 			choose={choose}
 			open={setPanel}
 			demo={demo}
@@ -354,12 +382,21 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 						</div>
 					</div>
 
+					{activeTags.length > 0 && <div className="tag-picker filters" aria-label="All selected tags">
+						{tags.filter(t => activeTags.includes(t.id)).map(t => <button key={t.id}
+							aria-label={"Remove filter " + t.name} onClick={() => choose({ kind: "tags", id: t.id })}>
+							{t.name}<X size={13} />
+						</button>)}
+						<button onClick={() => setTagIds([])}>Clear tags</button>
+					</div>}
 					{visible.length ? (
 						<div className={list ? "cards list" : "cards"}>
-							{visible.map((item) => (
+							{visible.slice(0, limit).map((item) => (
 								<BookmarkCard
 									key={item.id}
 									item={item}
+									scope={scope}
+									vaultKey={local?.vaultKey}
 									tags={tagsFor(item)}
 									folder={folderName(item)}
 									onStar={() =>
@@ -406,6 +443,7 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 							)}
 						</div>
 					)}
+					{visible.length > limit && <button className="secondary more" onClick={() => setLimit(limit + 100)}>Show more</button>}
 				</div>
 			</main>
 
@@ -415,8 +453,9 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 				</Dialog>
 			)}
 			{panel?.kind === "bookmark" && (
-				<BookmarkForm panel={panel} {...formProps} />
+				<BookmarkForm scope={scope} vaultKey={local?.vaultKey} panel={panel} {...formProps} />
 			)}
+			{panel?.kind === "settings" && <Settings {...formProps} />}
 			{panel?.kind === "name" && (
 				<NameForm panel={panel} {...formProps} />
 			)}

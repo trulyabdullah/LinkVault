@@ -1,3 +1,5 @@
+import { checkPrivacy } from "./privacy.js";
+import { fixtureApi } from "./fixtureApi.js";
 // Run after npm run build. Each run gets a new browser context and a new local origin.
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -9,6 +11,10 @@ import { checkAccounts } from "./accounts.js";
 import { checkCloud } from "./cloud.js";
 
 const root = resolve("out");
+const headers = Object.fromEntries((await readFile(resolve(root, "_headers"), "utf8")).trim().split("\n").slice(1).map(line => {
+	const i = line.indexOf(": ");
+	return [line.slice(0, i).trim(), line.slice(i + 2)];
+}));
 const types = {
 	".html": "text/html", ".css": "text/css", ".js": "text/javascript",
 	".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain",
@@ -16,10 +22,11 @@ const types = {
 const server = createServer(async (request, response) => {
 	try {
 		const path = new URL(request.url, "http://localhost").pathname;
-		const file = resolve(root, path === "/" ? "index.html" : decodeURIComponent(path.slice(1)));
+		if (path === "/api/linkvault") return await fixtureApi(request, response);
+		const file = resolve(root, path === "/" ? "index.html" : decodeURIComponent(path.slice(1)) + (extname(path) ? "" : ".html"));
 		if (!file.startsWith(root + sep) || !types[extname(file)]) throw new Error();
 		const contents = await readFile(file);
-		response.writeHead(200, { "Content-Type": types[extname(file)] }).end(contents);
+		response.writeHead(200, { ...headers, "Content-Type": types[extname(file)] }).end(contents);
 	} catch {
 		response.writeHead(404).end();
 	}
@@ -27,6 +34,15 @@ const server = createServer(async (request, response) => {
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
+function checkLocalRequest(request, errors) {
+	const url = new URL(request.url());
+	// Edge exposes its own downloads panel and icons on the context's request stream.
+	if (url.protocol === "edge:" && request.method() === "GET") return;
+	if (url.origin !== origin || request.method() !== "GET") {
+		errors.push("Unexpected request " + request.method() + " " + url.origin + " " + request.resourceType());
+	}
+}
+
 const phrase = "a sample phrase for local browser checks";
 const title = "Private practice bookmark";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
@@ -64,7 +80,7 @@ async function checkBackups(page, browser) {
 	const problems = [];
 	restored.on("pageerror", error => problems.push(error.message));
 	restored.on("request", request => {
-		if (!request.url().startsWith(origin + "/") || request.method() !== "GET") problems.push("Unexpected request");
+		checkLocalRequest(request, problems);
 	});
 	const dialog = restored.getByRole("dialog");
 	async function verify(data, input = phrase) {
@@ -145,7 +161,7 @@ async function checkSecurity(browser) {
 		context.setDefaultTimeout(12000);
 		context.on("page", page => page.on("pageerror", error => errors.push(error.message)));
 		context.on("request", request => {
-			if (!request.url().startsWith(origin + "/") || request.method() !== "GET") errors.push("Unexpected request");
+			checkLocalRequest(request, errors);
 		});
 		const page = await context.newPage();
 		await page.goto(origin);
@@ -337,6 +353,7 @@ async function checkSecurity(browser) {
 let browser;
 try {
 	browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
+	await checkPrivacy(browser, origin);
 	if (process.env.LINKVAULT_TEST_AUTH === "1") {
 		const fixture = await checkAccounts(browser, origin);
 		await checkCloud(browser, origin, fixture);
@@ -347,7 +364,7 @@ try {
 	const errors = [];
 	context.on("page", page => page.on("pageerror", error => errors.push(error.message)));
 	context.on("request", request => {
-		if (!request.url().startsWith(origin + "/") || request.method() !== "GET") errors.push("Unexpected network request");
+		checkLocalRequest(request, errors);
 	});
 	const page = await context.newPage();
 	await page.goto(origin);

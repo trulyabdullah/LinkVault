@@ -1,3 +1,4 @@
+import { useFixture } from "./fixtureApi.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { handleDeleteAccount } from "../supabase/functions/delete-account/handler.ts";
@@ -5,10 +6,9 @@ import { handleDeleteAccount } from "../supabase/functions/delete-account/handle
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const field = (page, name) => page.getByLabel(name, { exact: true });
 
-export async function checkDeletion(page, { origin, endpoint, user, signedInState, title, phrase }) {
+export async function checkDeletion(page, { origin, endpoint, user, signedInState, title, phrase, intercept }) {
 	const context = page.context();
-	const stored = signedInState.origins[0].localStorage.find(item => item.name.endsWith("-auth-token"));
-	const original = JSON.parse(stored.value).access_token;
+	const original = signedInState.cookies.find(c => c.name === "__Host-lv-access").value;
 	const config = { url: endpoint, publicKey: "fixture", adminKey: "sb_secret_fake" };
 	const headers = { "access-control-allow-origin": origin, "access-control-allow-headers": "*",
 		"access-control-allow-methods": "GET, POST, OPTIONS" };
@@ -42,10 +42,14 @@ export async function checkDeletion(page, { origin, endpoint, user, signedInStat
 		return Response.json(user);
 	}
 
-	await context.route(endpoint + "/**", async route => {
+	const verificationRoute = async route => {
 		const request = route.request();
 		const url = new URL(request.url());
-		if (url.pathname === "/rest/v1/vaults") return route.fallback();
+		if (url.pathname === "/rest/v1/vaults") return intercept(route);
+		if (url.pathname === "/auth/v1/user") {
+			const identity = tokens.get(request.headers().authorization.slice(7));
+			return route.fulfill(identity && !deleted ? { json: identity } : { status: 401 });
+		}
 		if (request.method() === "OPTIONS") return route.fulfill({ status: 200, headers });
 		const params = url.searchParams;
 		if (url.pathname === "/auth/v1/authorize") {
@@ -88,7 +92,9 @@ export async function checkDeletion(page, { origin, endpoint, user, signedInStat
 			method: "POST", headers: request.headers(), body: request.postData(),
 		}), config, auth);
 		return route.fulfill({ status: result.status, json: await result.json(), headers });
-	});
+	};
+	await context.route(endpoint + "/**", verificationRoute);
+	await useFixture(context, verificationRoute);
 
 	async function start() {
 		await button(page, "Delete account").click();
@@ -126,7 +132,7 @@ export async function checkDeletion(page, { origin, endpoint, user, signedInStat
 	await start();
 	await page.getByText(/didn’t match this account/).waitFor();
 	await page.getByText(user.email, { exact: true }).waitFor();
-	assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).user.id, stored.name), user.id);
+	assert.equal((await context.cookies()).find(c => c.name === "__Host-lv-access").value, original);
 	outcome = "verified";
 	await start();
 	const final = button(page, "Delete permanently");

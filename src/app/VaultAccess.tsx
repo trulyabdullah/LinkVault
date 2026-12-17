@@ -1,3 +1,4 @@
+import { PolicyLinks } from "./Policies";
 import { useState, type FormEvent } from "react";
 import {
 	ArrowRight, Cloud, FileUp, Link2, LoaderCircle, LockKeyhole,
@@ -157,6 +158,7 @@ export function VaultAccess({
 						{creating && <button onClick={() => setRestoring(true)} disabled={busy}><FileUp size={16} /> Restore backup</button>}
 						<button onClick={onDemo} disabled={busy}>Explore the demo <ArrowRight size={16} /></button>
 					</div>}
+				{mode !== "checking" && <PolicyLinks notice />}
 				{cloud && account?.identity && mode !== "checking" &&
 					<button className="account-delete-link" type="button" disabled={busy}
 						onClick={() => setDeleting(true)}>Delete account</button>}

@@ -8,7 +8,10 @@ export interface SiteRule {
 }
 
 // One user's unlocked data. Pass it to services instead of sharing global arrays.
+export type PreviewDefault = "ask" | "always" | "never";
+
 export interface Vault {
+	previewDefault?: PreviewDefault;
 	folders: readonly Folder[];
 	bookmarks: readonly Bookmark[];
 	tags: readonly Tag[];

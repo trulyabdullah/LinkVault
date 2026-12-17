@@ -1,92 +1,75 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { policyVersion } from "./eligibility.ts";
 
-const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
-export const accountsEnabled = !!(projectUrl || publishableKey);
-
-let client: SupabaseClient | undefined;
-
-// Only call from the browser. The exported site has no server-side auth routes.
-export function getAccountClient() {
-	if (client) return client;
-	if (!projectUrl || !publishableKey) throw new Error("Incomplete Supabase configuration.");
-	const url = new URL(projectUrl);
-	if (url.protocol !== "https:" || url.origin + "/" !== url.href) {
-		throw new Error("Use the HTTPS project URL from Supabase.");
-	}
-	client = createClient(url.origin, publishableKey, {
-		auth: {
-			flowType: "pkce",
-			detectSessionInUrl: false,
-			autoRefreshToken: true,
-			persistSession: true,
-		},
-	});
-	return client;
+export const accountsEnabled = !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const updates = "linkvault-account";
+export class AccountError extends Error {
+	readonly status: number;
+	constructor(status: number) { super("Account request failed"); this.status = status; }
 }
 
-// A second PKCE exchange must not change the signed-in account or broadcast a
-// new session to other tabs. Only its one-time verifier survives the redirect.
-export const verificationKey = "linkvault:delete:verifier";
-export function createVerificationClient() {
-	if (!projectUrl || !publishableKey) throw new Error("Incomplete Supabase configuration.");
-	const memory = new Map<string, string>();
-	const storageKey = "linkvault-verify-" + crypto.randomUUID();
-	// Keep the SDK's individual verifier slots distinct across redirects.
-	const slot = (key: string) => verificationKey + key.slice(storageKey.length);
-	return createClient(projectUrl, publishableKey, {
-		auth: {
-			flowType: "pkce", detectSessionInUrl: false, autoRefreshToken: false,
-			storageKey,
-			storage: {
-				getItem(key) {
-					return key.endsWith("-code-verifier")
-						? sessionStorage.getItem(slot(key)) : memory.get(key) ?? null;
-				},
-				setItem(key, value) {
-					if (key.endsWith("-code-verifier")) sessionStorage.setItem(slot(key), value);
-					else memory.set(key, value);
-				},
-				removeItem(key) {
-					if (key.endsWith("-code-verifier")) sessionStorage.removeItem(slot(key));
-					else memory.delete(key);
-				},
-			},
-		},
+export async function accountRequest(body?: Record<string, unknown>) {
+	const response = await fetch("/api/linkvault", {
+		method: body ? "POST" : "GET", redirect: "error", cache: "no-store", mode: "same-origin",
+		headers: { "X-LinkVault": "1", ...(body && { "Content-Type": "application/json" }) },
+		...(body && { body: JSON.stringify(body) }),
+		signal: AbortSignal.timeout(35_000),
 	});
+	if (!response.ok) throw new AccountError(response.status);
+	return response.json();
+}
+
+export function notifyAccountChange() {
+	if (!window.BroadcastChannel) return;
+	const channel = new BroadcastChannel(updates);
+	channel.postMessage("changed");
+	channel.close();
+}
+
+export function listenForAccountChanges(refresh: () => void) {
+	const channel = window.BroadcastChannel ? new BroadcastChannel(updates) : null;
+	if (channel) channel.onmessage = refresh;
+	const resume = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+	window.addEventListener("pageshow", resume);
+	window.addEventListener("online", refresh);
+	return () => {
+		channel?.close();
+		window.removeEventListener("pageshow", resume);
+		window.removeEventListener("online", refresh);
+	};
+}
+
+export async function currentUser(): Promise<{ id: string; email?: string } | null> {
+	// Discard older SDK sessions locally, never copy these tokens into the new API.
+	const ref = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split(".")[0];
+	try {
+		for (const suffix of ["", "-code-verifier", "-user"]) localStorage.removeItem("sb-" + ref + "-auth-token" + suffix);
+	} catch { /* local storage can be disabled */ }
+	try {
+		const { user } = await accountRequest();
+		try {
+			if (user) localStorage.setItem("linkvault:offline-owner", user.id);
+			else localStorage.removeItem("linkvault:offline-owner");
+		} catch { /* optional offline hint */ }
+		return user;
+	} catch (error) {
+		if (error instanceof AccountError && [401,403].includes(error.status)) {
+			try { localStorage.removeItem("linkvault:offline-owner"); } catch {}
+			return null;
+		}
+		// This ID can only select encrypted local bytes. The server checks each request.
+		const id = localStorage.getItem("linkvault:offline-owner");
+		if (id) return { id };
+		throw error;
+	}
 }
 
 export async function signInWithGoogle() {
-	const { error } = await getAccountClient().auth.signInWithOAuth({
-		provider: "google",
-		options: { redirectTo: window.location.origin + "/" },
-	});
-	if (error) throw error;
+	const { url } = await accountRequest({ action: "start", eligible: true, terms: policyVersion });
+	window.location.assign(url);
 }
 
 export async function signOutOfBrowser() {
-	const { error } = await getAccountClient().auth.signOut({ scope: "local" });
-	if (error) throw error;
-}
-
-// React development mode can re-run the effect. Exchange a one-time code only once.
-let callback: Promise<void> | undefined;
-
-export function finishGoogleSignIn(client = getAccountClient()) {
-	if (callback) return callback;
-	const url = new URL(window.location.href);
-	const fragment = new URLSearchParams(url.hash.slice(1));
-	const code = url.searchParams.get("code");
-	const failed = url.searchParams.has("error") || fragment.has("error");
-	if (!code && !failed) return;
-	// Remove callback parameters immediately, including any untrusted error text.
-	window.history.replaceState(window.history.state, "", url.pathname);
-	callback = exchangeCode(client, failed ? null : code);
-	return callback;
-}
-
-async function exchangeCode(client: SupabaseClient, code: string | null) {
-	if (!code) throw new Error("Sign-in was cancelled.");
-	const { error } = await client.auth.exchangeCodeForSession(code);
-	if (error) throw error;
+	await accountRequest({ action: "logout" });
+	try { localStorage.removeItem("linkvault:offline-owner"); } catch {}
+	notifyAccountChange();
 }

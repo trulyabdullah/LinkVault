@@ -1,4 +1,4 @@
-import { getAccountClient } from "./account.ts";
+import { accountRequest, AccountError } from "./account.ts";
 import { createVaultBackup, readVaultBackup } from "./vaultBackup.ts";
 import { matchesSnapshot, type StoredVault } from "./vaultStorage.ts";
 
@@ -22,28 +22,25 @@ export function cloudErrorMessage(error: unknown) {
 	return error instanceof CloudVaultError ? error.message : "Couldn’t reach the cloud vault. Please try again.";
 }
 
-const fields = "owner_id,revision,updated_at";
 const accountError = () => new CloudVaultError("account", "Sign in to the same account again to access this cloud vault.");
 const invalid = () => new CloudVaultError("invalid", "This cloud vault is damaged or uses an unsupported format.");
 const conflict = () => new CloudVaultError("conflict", "The cloud vault has changed. Open the latest version before saving.");
 
 // Pin each request to its initiating account even if a different user signs in
 // while the client is preparing the request. Postgres enforces ownership via RLS.
-async function access(ownerId: string) {
-	const client = getAccountClient();
-	const { data, error } = await client.auth.getSession();
-	if (error || !data.session || data.session.user.id !== ownerId) throw accountError();
-	return { table: client.from("vaults"), authorization: "Bearer " + data.session.access_token };
-}
-
-function checkError(error: { code: string } | null, status: number) {
-	if (!error) return;
-	if (error.code === "23505") throw conflict();
-	if (status === 401 || status === 403) throw accountError();
-	if (!status || status >= 500 || status === 408 || status === 429) {
-		throw new CloudVaultError("connection", "Can’t reach the cloud right now. Check your connection and retry.");
+async function requestRow(action: string, ownerId: string, snapshot?: StoredVault, revision?: number) {
+	const bytes = snapshot && await encodeSnapshot(snapshot);
+	try {
+		const { row } = await accountRequest({ action, ownerId, snapshot: bytes, revision });
+		return row;
+	} catch (error) {
+		const status = error instanceof AccountError ? error.status : 0;
+		if (status === 409) throw conflict();
+		if (status === 401 || status === 403) throw accountError();
+		if (!status || status >= 500 || status === 408 || status === 429)
+			throw new CloudVaultError("connection", "Can’t reach the cloud right now. Check your connection and retry.");
+		throw new CloudVaultError("request", "Couldn’t save or load this vault. Check its size and permissions.");
 	}
-	throw new CloudVaultError("request", "Supabase couldn’t save or load this vault. Check the project and its permissions.");
 }
 
 function readRevision(row: Record<string, unknown>, ownerId: string): CloudRevision {
@@ -81,30 +78,18 @@ export async function decodeSnapshot(value: unknown) {
 }
 
 export async function getCloudRevision(ownerId: string): Promise<CloudRevision | null> {
-	const { table, authorization } = await access(ownerId);
-	const { data, error, status } = await table.select(fields).eq("owner_id", ownerId)
-		.setHeader("Authorization", authorization).abortSignal(AbortSignal.timeout(15000)).maybeSingle();
-	checkError(error, status);
+	const data = await requestRow("head", ownerId);
 	return data ? readRevision(data, ownerId) : null;
 }
 
 export async function getCloudVault(ownerId: string): Promise<CloudVault | null> {
-	const { table, authorization } = await access(ownerId);
-	const { data, error, status } = await table.select("owner_id,revision,updated_at,encrypted_snapshot")
-		.eq("owner_id", ownerId).setHeader("Authorization", authorization)
-		.abortSignal(AbortSignal.timeout(20000)).maybeSingle();
-	checkError(error, status);
+	const data = await requestRow("read", ownerId);
 	if (!data) return null;
 	return { ...readRevision(data, ownerId), snapshot: await decodeSnapshot(data.encrypted_snapshot) };
 }
 
 export async function createCloudVault(ownerId: string, snapshot: StoredVault): Promise<CloudRevision> {
-	const encrypted_snapshot = await encodeSnapshot(snapshot);
-	const { table, authorization } = await access(ownerId);
-	// Never upsert. An account may already have a vault on a different device.
-	const { data, error, status } = await table.insert({ encrypted_snapshot }).select(fields)
-		.setHeader("Authorization", authorization).abortSignal(AbortSignal.timeout(20000)).maybeSingle();
-	checkError(error, status);
+	const data = await requestRow("create", ownerId, snapshot);
 	if (!data) throw conflict();
 	const result = readRevision(data, ownerId);
 	if (result.revision !== 1) throw invalid();
@@ -115,13 +100,7 @@ export async function updateCloudVault(
 	ownerId: string, snapshot: StoredVault, expectedRevision: number,
 ): Promise<CloudRevision> {
 	if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) throw invalid();
-	const encrypted_snapshot = await encodeSnapshot(snapshot);
-	const { table, authorization } = await access(ownerId);
-	// Compare and update in one statement. The trigger advances the revision.
-	const { data, error, status } = await table.update({ encrypted_snapshot })
-		.eq("owner_id", ownerId).eq("revision", expectedRevision).select(fields)
-		.setHeader("Authorization", authorization).abortSignal(AbortSignal.timeout(20000)).maybeSingle();
-	checkError(error, status);
+	const data = await requestRow("update", ownerId, snapshot, expectedRevision);
 	if (!data) throw conflict();
 	const result = readRevision(data, ownerId);
 	if (result.revision !== expectedRevision + 1) throw invalid();

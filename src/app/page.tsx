@@ -178,6 +178,7 @@ function VaultView({ account, lock, cloudOwner, switchVault }: WorkspaceProps & 
 				pullLatest,
 				switchVault,
 				snapshot: screen.session.snapshot,
+				vaultKey: screen.session.vaultKey,
 				onUpdated: credentialsChanged,
 			}}
 			onChange={async next => {

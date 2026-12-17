@@ -7,6 +7,8 @@ if (publicKey && !publicKey.startsWith("sb_publishable_")) {
 /** @type {import("next").NextConfig} */
 const config = {
 	output: "export",
+	// The OAuth redirect can carry a single-use code in the query string.
+	logging: { incomingRequests: false },
 	devIndicators: false,
 };
 

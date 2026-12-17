@@ -19,6 +19,7 @@ const platforms: Record<string, string> = {
 
 export function parseLink(input: string) {
 	const text = input.trim();
+	if (/[\\\u0000-\u001f\u007f]/.test(text)) return null;
 	if (!/^https?:\/\//i.test(text)) return null;
 
 	let url: URL;

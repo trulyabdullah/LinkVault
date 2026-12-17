@@ -1,4 +1,5 @@
-import { Bookmark, Ellipsis, Folder, Info, Link2, Monitor, Plus, ShieldCheck, Star, Tag } from "lucide-react";
+import { ChevronDown, Settings, Bookmark, Ellipsis, Folder, Info, Link2, Monitor, Plus, ShieldCheck, Star, Tag } from "lucide-react";
+import { useMemo } from "react";
 import type { Vault } from "../types/vault";
 import type { Collection } from "../services/organize";
 import { libraryViews } from "../services/library";
@@ -14,11 +15,23 @@ type Props = {
 	demo: boolean;
 	cloud: boolean;
 	current: Selection;
+	collapsed: Record<Collection, boolean>;
+	toggle: (group: Collection) => void;
+	activeTags: string[];
 	choose: (selection: Selection) => void;
 	open: (panel: Panel) => void;
 };
 
-export function Sidebar({ vault, current, choose, open, demo, cloud }: Props) {
+export function Sidebar({ vault, current, choose, open, demo, cloud, collapsed, toggle, activeTags }: Props) {
+	const counts = useMemo(() => {
+		const folders = new Map<string, number>();
+		const tags = new Map<string, number>();
+		for (const bookmark of vault.bookmarks) {
+			folders.set(bookmark.folderId, (folders.get(bookmark.folderId) ?? 0) + 1);
+			for (const id of bookmark.tagIds) tags.set(id, (tags.get(id) ?? 0) + 1);
+		}
+		return { folders, tags };
+	}, [vault.bookmarks]);
 	return <nav className="sidebar" aria-label="Library">
 		<div className="logo"><span><Link2 size={25} strokeWidth={2.6} /></span>LinkVault</div>
 		<div className="nav-scroll">
@@ -34,13 +47,15 @@ export function Sidebar({ vault, current, choose, open, demo, cloud }: Props) {
 				const noun = folders ? "folder" : "tag";
 				return <section key={group}>
 					<div className="section-title">
-						{group}
+						<button className="section-toggle" aria-expanded={!collapsed[group]} onClick={() => toggle(group)}>
+							{folders ? "Folders" : "Tags"} <ChevronDown size={15} />
+						</button>
 						<button className="icon" aria-label={"New " + noun} onClick={() => open({ kind: "name", group })}><Plus /></button>
 					</div>
-					{vault[group].map(({ id, name }, index) => {
-						const count = vault.bookmarks.filter((item) => folders ? item.folderId === id : item.tagIds.includes(id)).length;
+					{!collapsed[group] && vault[group].map(({ id, name }, index) => {
+						const count = counts[group].get(id) ?? 0;
 						return <div key={id} className="nav-item">
-							<button className="nav-row" aria-pressed={current.kind === group && current.id === id}
+							<button className="nav-row" aria-pressed={folders ? current.kind === group && current.id === id : activeTags.includes(id)}
 								onClick={() => choose({ kind: group, id })}>
 								{folders ? <Folder size={18} className={"folder color" + index % 6} />
 									: <span className={"tag-dot color" + index % 6} />}
@@ -50,10 +65,11 @@ export function Sidebar({ vault, current, choose, open, demo, cloud }: Props) {
 								onClick={() => open({ kind: "name", group, id })}><Ellipsis /></button>
 						</div>;
 					})}
-					{!vault[group].length && <button className="nav-row" onClick={() => open({ kind: "name", group })}>Create a {noun}</button>}
+					{!collapsed[group] && !vault[group].length && <button className="nav-row" onClick={() => open({ kind: "name", group })}>Create a {noun}</button>}
 				</section>;
 			})}
 		</div>
+		<button className="nav-row settings-link" onClick={() => open({ kind: "settings" })}><Settings size={17} /> Settings</button>
 		<button className="session" onClick={() => open({ kind: "session" })}>
 			{demo ? <><Monitor size={19} /><span>Demo session<small>Resets on refresh</small></span></>
 				: <><ShieldCheck size={20} /><span>{cloud ? "Cloud vault" : "Local vault"}<small>Security &amp; backups</small></span></>}

@@ -177,7 +177,15 @@ export function saveCachedVault(ownerId: string, next: CachedVault, expected: Ca
 	});
 }
 
-export async function deleteVault(): Promise<void> {
+export function deleteVault() {
+	return deleteRecord(VAULT_ID);
+}
+
+export function deleteCachedVault(ownerId: string) {
+	return deleteRecord("cloud:" + ownerId);
+}
+
+async function deleteRecord(key: string): Promise<void> {
 	const database = await openDatabase();
 
 	try {
@@ -187,7 +195,7 @@ export async function deleteVault(): Promise<void> {
 				"readwrite",
 			);
 			const vaultStore = writeTransaction.objectStore(STORE_NAME);
-			vaultStore.delete(VAULT_ID);
+			vaultStore.delete(key);
 			writeTransaction.oncomplete = () => resolve();
 			writeTransaction.onabort = () => {
 				reject(

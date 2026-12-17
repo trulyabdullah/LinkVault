@@ -24,6 +24,29 @@ If both devices edited the same revision, choose **Resolve**. **Keep both** leav
 
 For a new Supabase project, enable Google sign-in and allow the app’s exact redirect URL. Run [the vault migration](supabase/migrations/202612160001_create_vaults.sql) once on a fresh database. Copy [.env.example](.env.example) to `.env.local` and fill in only the project URL and publishable key. Restart the dev server or rebuild the static export after changes. Never put a Google client secret or a Supabase service key in the public app.
 
+### Delete a LinkVault account
+
+Open **Cloud vault** → **Danger zone** → **Delete account**. To keep a copy, download the encrypted backup first. If you have lost your vault passphrase, **Delete account** is also available on the cloud unlock screen. You need to unlock the vault to export it through this dialog.
+
+Type `DELETE`, verify the same Google account and review the account shown on the final screen. **Delete permanently** removes the LinkVault sign-in and its cloud vault. Verification expires after five minutes. Closing the dialog or returning from Google alone never deletes anything.
+
+After final confirmation, LinkVault requests [global sign-out](https://supabase.com/docs/guides/auth/signout) before deleting the account. If sign-out fails, deletion stops. If deletion fails after sign-out, you may need to sign in again. Existing access tokens can remain valid until they expire.
+
+Once the server confirms deletion, LinkVault clears this account’s encrypted cache and preference in this browser and signs it out. The separate browser-only vault, your Google account and downloaded files are unaffected. Other devices can retain encrypted copies and unsynced changes. Deleting live data cannot recall previous exports or immediately erase infrastructure backups.
+
+#### Server setup
+
+The static build needs the [delete-account Edge Function](supabase/functions/delete-account/index.ts) and [its handler](supabase/functions/delete-account/handler.ts) on the same Supabase project as the login. The existing foreign key deletes the vault with its owner. No additional SQL is required. From the repository root, use the [Supabase CLI](https://supabase.com/docs/guides/functions/quickstart) with a signed-in deployment account.
+
+```sh
+npx supabase login
+npx supabase functions deploy delete-account --project-ref YOUR_PROJECT_REF --use-api
+```
+
+Keep JWT verification enabled. The function uses Supabase’s built-in server environment variables. Keep admin keys out of the frontend. The handler checks the caller with Supabase Auth and requires a second Google session for the same account after issuing a signed challenge. Only the authenticated user ID can be the deletion target.
+
+Use `npm test` and `npm run test:cloud` for isolated checks. For a live smoke test, sign in with a disposable Google test account, reach the final confirmation and cancel. Verify the account still opens. Only test permanent deletion with a dedicated disposable LinkVault account.
+
 ### Passphrase and recovery
 
 - Open **Local vault** or **Cloud vault** in the sidebar. **Change passphrase** asks for the current passphrase and a new one twice. The active recovery key stays valid.
@@ -101,6 +124,7 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 - [x] Add folder creation, renaming and deletion. Move contents before removing a folder and forget its rules.
 - [ ] Let users inspect and change a rule without moving previous saves.
 - [x] Build tag creation, renaming, deletion, attachment and removal. Deleting a tag keeps every bookmark.
+- [ ] Let users expand or collapse **Folders** and **Tags** independently in the desktop sidebar and mobile menu. Make each heading a keyboard-accessible toggle with a chevron. Keep the **+** buttons visible and preserve the active filter when a section collapses.
 
 **Checkpoint** — Rename a folder and a tag, then delete both. Verify all bookmarks still have exactly one valid folder and every tag ID resolves. Learn immutable array updates and relationships by ID.
 
@@ -128,11 +152,25 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 - [x] Add [Google sign-in through Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), sign-out, session restoration, locking on account changes and explicit copying of a local vault.
 - [x] Store one encrypted snapshot per account. Keep the owner ID, revision and update time separate from the encrypted backup. Isolate accounts using [Postgres row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security).
 - [x] Batch edits, check the expected revision atomically and fetch changed snapshots. Keep offline edits and surface a conflict if both copies change.
-- [ ] Add account deletion with fresh authentication, explicit confirmation and an optional encrypted export. A [server-side function](https://supabase.com/docs/reference/javascript/auth-admin-deleteuser) verifies the caller and deletes that account and its vault. Keep admin credentials off the client. Clear local state and disclose backup retention and offline-device limits.
+- [ ] Move login sessions out of `localStorage` and use a [session cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) with `HttpOnly`, `Secure` and `SameSite=Lax`. Add a same-origin backend alongside the static site to handle the Google callback, [Supabase token refresh](https://supabase.com/docs/guides/auth/server-side/advanced-guide), authenticated requests and sign-out. Protect writes against CSRF. Keep vault keys and decryption in the browser.
+- [x] Implement account deletion with fresh Google verification, explicit confirmation and an optional encrypted export. Clear only the affected account’s cache on this device and explain the limits for backups and offline devices.
+- [x] Deploy the [account deletion function](supabase/functions/delete-account/index.ts) with JWT verification enabled. Check browser preflight and reject requests without a user session.
+- [ ] Verify the live Google redirect with a disposable account. Cancel on the final screen and check that the account and its vault are still accessible.
 
 **Checkpoint** — Unlock the same account on two devices. Test concurrent writes, denied access between two users, sign-out and deletion. Learn authentication, authorization and conflict handling.
 
-### 7. Prepare the first 100 users
+### 7. Add optional link previews
+
+- [ ] Add a **Fetch link preview** toggle to each bookmark’s add and edit forms. In **Settings → Privacy**, offer **Ask every time** (default, toggle off), **Always fetch** and **Never fetch**. Let the user override the default for one link. Reapply the default if the URL changes. Changing the default must never fetch existing bookmarks in bulk.
+- [ ] Before fetching, name the services that will receive the link or video ID. Explain that a direct request also reveals the device’s IP address to the provider. Keep folder detection local and make saving work without a preview. Leave user-entered titles alone.
+- [ ] Start with public YouTube videos. Extract the video ID locally, drop tracking parameters and request the title, author and thumbnail from [YouTube’s oEmbed endpoint](https://oembed.com/providers.json) where available. Use a description only if supplied. Use local covers for unavailable, private or unsupported links, including Instagram while [its oEmbed response lacks thumbnails](https://developers.facebook.com/docs/graph-api/changelog/non-versioned-changes/nvc-2025).
+- [ ] Prefer a direct browser request where the provider permits it. If CORS prevents reading metadata, offer signed-in users a disclosed [Supabase Edge Function](https://supabase.com/docs/guides/functions/cors) for supported providers. Accept only a known provider and validated ID, construct the destination on the server and reject redirects. Verify the session, restrict browser origins, rate-limit calls and cap response sizes and timeouts. Keep links and tokens out of logs. Return only validated fields and never render provider HTML.
+- [ ] Fetch once on save or explicit refresh. Encrypt permitted metadata with the bookmark. Keep permitted thumbnail bytes in a bounded, encrypted device cache outside the synced snapshot. On a cache miss, show a local cover until the user requests the image. Turning previews off removes fetched fields and cached images while preserving user edits.
+- [ ] Measure [free function usage](https://supabase.com/docs/guides/functions/pricing) and bandwidth. Limit requests and fall back to local covers when the budget runs out. Keep image traffic out of the function where possible.
+
+**Checkpoint** — Verify that saving with previews off, opening the dashboard, searching, restoring and syncing never trigger preview requests. Test per-link overrides, a changed URL, an unsupported site, an offline save and a failed preview. Confirm that preview data stays encrypted in storage and that loading a vault on another device does not contact the provider.
+
+### 8. Prepare the first 100 users
 
 - [ ] Add browser tests for the complete save, search, recovery and delete flows. Check accessibility, phone layouts, offline errors, long URLs, empty states and performance with a large sample vault.
 - [ ] Review dependencies, content security policy, input handling, key management, database policies and recovery with a security reviewer before relying on privacy claims. Check browser storage, traffic and logs with distinctive fake secrets.
@@ -147,7 +185,7 @@ The browser handles every URL, title, folder, tag, note, favorite, site rule, du
 1. Generate a random vault key on the device. Derive a separate key from a strong vault passphrase and random salt using a reviewed [Argon2id](https://www.rfc-editor.org/rfc/rfc9106.html) implementation. Benchmark on phones. Use that key to encrypt the vault key, following [OWASP key-management guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html#encrypting-stored-keys).
 2. Use authenticated encryption for data and key protection. With [AES-GCM](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams), every encryption under the same key needs a unique IV. Authenticate the vault identity, purpose and version. Keep salts, parameters and IVs with the encrypted data. Keep the raw keys and passphrase out of storage, requests and logs.
 3. Give the user a high-entropy recovery key to keep offline. It protects a second copy of the vault key. A login reset alone cannot decrypt data. Losing both unlock methods and all unlocked devices means losing the vault. A backup also matters if the server copy disappears.
-4. Remove access to decrypted state on lock, inactivity or sign-out. Skip remote previews, favicon lookups, analytics and sensitive query strings. They can reveal saved sites. Opening a link intentionally still contacts the destination.
+4. Remove access to decrypted state on lock, inactivity or sign-out. Keep remote previews off by default. A requested preview discloses the selected link or identifier to the provider and any intermediary, even when the saved vault is encrypted. Skip remote favicon lookups, analytics and sensitive query strings. Opening a link intentionally still contacts the destination.
 
 **Limits** — The service can see account information, network activity, sizes and timing. Encryption cannot protect an unlocked page against malicious JavaScript, a compromised device or a host serving modified code. Old valid snapshots can also be replayed. Document these risks and obtain review of the actual implementation. [Web Crypto guidance](https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API) explains why correct algorithms alone are insufficient.
 
@@ -158,4 +196,4 @@ Checked 15 December 2026. These are planning assumptions. Recheck before launch.
 - [Cloudflare Pages Free](https://developers.cloudflare.com/pages/platform/limits/) offers 500 builds a month. Use the included subdomain and static files.
 - [Supabase Free](https://supabase.com/pricing) lists 50,000 monthly active users, a 500 MB database and 5 GB egress. A project can pause after a week without activity. [Default auth email](https://supabase.com/docs/guides/auth/auth-smtp) is restricted to team addresses, which is why Google sign-in comes first.
 - Suppose 100 users each keep 500 links averaging 2 KB apiece after encryption and encoding. That is roughly 100 MB of payload before database overhead. One full download per user per day for 30 days is about 3 GB. Two per day would use about 6 GB, already above the listed egress allowance.
-- Measure actual encrypted sizes and downloads, check usage at 10, 25, 50 and 100 users, limit payload sizes and pause invitations if needed. Keep plans free, skip attachments and preview services, and retain encrypted exports. User count alone cannot guarantee cost.
+- Measure actual encrypted sizes and downloads, check usage at 10, 25, 50 and 100 users, limit payload sizes and pause invitations if needed. Keep plans free, skip attachments and paid preview services, and retain encrypted exports. User count alone cannot guarantee cost.

@@ -8,6 +8,7 @@ import { cloudErrorMessage } from "../services/cloudVault";
 import { saveChanges, type VaultSession } from "../services/vaultSession";
 import { Dashboard } from "./Dashboard";
 import { useAccount } from "./Account";
+import { ConfirmDeletionDialog } from "./DeleteAccountDialog";
 import { VaultAccess, type AccessScreen } from "./VaultAccess";
 import { exampleVault } from "./examples";
 
@@ -24,7 +25,12 @@ export default function Home() {
 	const account = useAccount(lock);
 	const owner = account?.identity?.id;
 	// A lock or account switch discards the entire decrypted component tree.
-	return <Workspace key={(owner ?? "local") + generation} account={account} lock={lock} />;
+	return <>
+		<Workspace key={(owner ?? "local") + generation} account={account} lock={lock} />
+		{account?.identity && account.deletion?.ownerId === account.identity.id &&
+			<ConfirmDeletionDialog verification={account.deletion} accountLabel={account.identity.label}
+				close={account.cancelDeletion} onDeleted={account.accountDeleted} />}
+	</>;
 }
 
 type WorkspaceProps = { account: ReturnType<typeof useAccount>; lock: () => void };

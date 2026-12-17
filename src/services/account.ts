@@ -25,6 +25,37 @@ export function getAccountClient() {
 	return client;
 }
 
+// A second PKCE exchange must not change the signed-in account or broadcast a
+// new session to other tabs. Only its one-time verifier survives the redirect.
+export const verificationKey = "linkvault:delete:verifier";
+export function createVerificationClient() {
+	if (!projectUrl || !publishableKey) throw new Error("Incomplete Supabase configuration.");
+	const memory = new Map<string, string>();
+	const storageKey = "linkvault-verify-" + crypto.randomUUID();
+	// Keep the SDK's individual verifier slots distinct across redirects.
+	const slot = (key: string) => verificationKey + key.slice(storageKey.length);
+	return createClient(projectUrl, publishableKey, {
+		auth: {
+			flowType: "pkce", detectSessionInUrl: false, autoRefreshToken: false,
+			storageKey,
+			storage: {
+				getItem(key) {
+					return key.endsWith("-code-verifier")
+						? sessionStorage.getItem(slot(key)) : memory.get(key) ?? null;
+				},
+				setItem(key, value) {
+					if (key.endsWith("-code-verifier")) sessionStorage.setItem(slot(key), value);
+					else memory.set(key, value);
+				},
+				removeItem(key) {
+					if (key.endsWith("-code-verifier")) sessionStorage.removeItem(slot(key));
+					else memory.delete(key);
+				},
+			},
+		},
+	});
+}
+
 export async function signInWithGoogle() {
 	const { error } = await getAccountClient().auth.signInWithOAuth({
 		provider: "google",
@@ -41,7 +72,7 @@ export async function signOutOfBrowser() {
 // React development mode can re-run the effect. Exchange a one-time code only once.
 let callback: Promise<void> | undefined;
 
-export function finishGoogleSignIn() {
+export function finishGoogleSignIn(client = getAccountClient()) {
 	if (callback) return callback;
 	const url = new URL(window.location.href);
 	const fragment = new URLSearchParams(url.hash.slice(1));
@@ -50,12 +81,12 @@ export function finishGoogleSignIn() {
 	if (!code && !failed) return;
 	// Remove callback parameters immediately, including any untrusted error text.
 	window.history.replaceState(window.history.state, "", url.pathname);
-	callback = exchangeCode(failed ? null : code);
+	callback = exchangeCode(client, failed ? null : code);
 	return callback;
 }
 
-async function exchangeCode(code: string | null) {
+async function exchangeCode(client: SupabaseClient, code: string | null) {
 	if (!code) throw new Error("Sign-in was cancelled.");
-	const { error } = await getAccountClient().auth.exchangeCodeForSession(code);
+	const { error } = await client.auth.exchangeCodeForSession(code);
 	if (error) throw error;
 }

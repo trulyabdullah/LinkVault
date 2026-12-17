@@ -42,7 +42,10 @@ export async function checkAccounts(browser, origin) {
 			const data = request.postDataJSON();
 			assert.equal(data.auth_code, "fixture-code");
 			assert.equal(createHash("sha256").update(data.code_verifier).digest("base64url"), challenge);
-			const payload = Buffer.from(JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url");
+			const payload = Buffer.from(JSON.stringify({
+				sub: user.id, role: "authenticated", session_id: "original-session",
+				exp: Math.floor(Date.now() / 1000) + 3600,
+			})).toString("base64url");
 			return route.fulfill({ headers, json: {
 				access_token: "e30." + payload + ".ZmFrZQ", token_type: "bearer",
 				expires_in: 3600, refresh_token: "fixture-refresh", user,

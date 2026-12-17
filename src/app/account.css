@@ -21,6 +21,8 @@
 .account-row > svg, .account-row button { color: var(--accent); }
 .account-row button { margin-left: auto; flex: none; font-size: 13px; font-weight: 650; }
 .account-row button:hover { text-decoration: underline; }
+.account-delete-link { color: #a32138; margin: 18px auto 0; font-size: 13px; min-height: 32px; }
+.account-delete-link:hover { text-decoration: underline; }
 .access-inner:has(.account-panel) .access-description { margin-bottom: 18px; }
 .access-inner:has(.account-panel) .access-demo { margin-top: 18px; padding-top: 12px; }
 @media (max-height: 900px) {

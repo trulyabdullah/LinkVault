@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { LogIn, LogOut, UserRound } from "lucide-react";
 import {
-	accountsEnabled, finishGoogleSignIn, getAccountClient, signInWithGoogle, signOutOfBrowser,
+	accountsEnabled, currentUser, listenForAccountChanges, signInWithGoogle, signOutOfBrowser,
 } from "../services/account";
+import {
+	cleanUpDeletedAccount, DeletionError, finishAccountRedirect, type VerifiedDeletion,
+} from "../services/accountDeletion";
 import "./account.css";
+import { SignInGate } from "./Policies";
 
 type Identity = { id: string; label: string };
 
@@ -12,6 +16,8 @@ export function useAccount(lock: () => void) {
 	const [identity, setIdentity] = useState<Identity | null>(null);
 	const [pending, setPending] = useState(accountsEnabled);
 	const [error, setError] = useState("");
+	const [deletion, setDeletion] = useState<VerifiedDeletion | null>(null);
+	const [notice, setNotice] = useState("");
 	const previousId = useRef<string | null | undefined>(undefined);
 
 	useEffect(() => {
@@ -21,24 +27,27 @@ export function useAccount(lock: () => void) {
 
 		async function connect() {
 			try {
-				const client = getAccountClient();
 				try {
-					await finishGoogleSignIn();
-				} catch {
-					if (active) setError("Google sign-in didn’t finish. Try again in this browser.");
+					const verified = await finishAccountRedirect();
+					if (active) setDeletion(verified);
+				} catch (reason) {
+					if (active) setError(reason instanceof DeletionError ? reason.message
+						: "Google sign-in didn’t finish. Try again in this browser.");
 				}
 				if (!active) return;
-				const { data } = client.auth.onAuthStateChange((event, session) => {
-					if (!active) return;
-					const user = session?.user;
+				let sequence = 0;
+				const refresh = async () => {
+					const version = ++sequence;
+					const user = await currentUser();
+					if (!active || version !== sequence) return;
 					const id = user?.id ?? null;
 					if (previousId.current !== undefined && previousId.current !== id) lock();
 					previousId.current = id;
 					setIdentity(user ? { id: user.id, label: user.email ?? "Google account" } : null);
-					if (event === "SIGNED_IN") setError("");
 					setPending(false);
-				});
-				unsubscribe = () => data.subscription.unsubscribe();
+				};
+				unsubscribe = listenForAccountChanges(() => { void refresh().catch(() => {}); });
+				await refresh();
 			} catch {
 				if (!active) return;
 				setError("Account setup is incomplete. Your local vault is still available.");
@@ -53,14 +62,44 @@ export function useAccount(lock: () => void) {
 		};
 	}, [lock]);
 
+	// A second tab may sign out or switch accounts during confirmation.
+	useEffect(() => {
+		if (!pending && deletion && deletion.ownerId !== identity?.id) {
+			deletion.cancel();
+			setDeletion(null);
+		}
+	}, [deletion, pending, identity?.id]);
+
+	function cancelDeletion() {
+		deletion?.cancel();
+		setDeletion(null);
+	}
+
+	async function accountDeleted(ownerId: string) {
+		setDeletion(null);
+		lock();
+		const complete = await cleanUpDeletedAccount(ownerId);
+		if (previousId.current === ownerId) {
+			setIdentity(null);
+			previousId.current = null;
+		}
+		setNotice(complete
+			? "LinkVault account and cloud vault deleted. Your separate local vault is unchanged."
+			: "Account deleted. Some browser data couldn’t be cleared. Back up any local vault before clearing site data.");
+	}
+
 	async function handleAccount() {
 		if (pending) return;
 		setPending(true);
 		setError("");
+		setNotice("");
 		try {
 			if (identity) {
 				lock();
 				await signOutOfBrowser();
+				previousId.current = null;
+				setIdentity(null);
+				setPending(false);
 			} else {
 				await signInWithGoogle();
 			}
@@ -73,12 +112,13 @@ export function useAccount(lock: () => void) {
 	}
 
 	if (!accountsEnabled) return null;
-	return { identity, pending, error, handleAccount };
+	return { identity, pending, error, notice, handleAccount, deletion, cancelDeletion, accountDeleted };
 }
 
 type Props = { account: ReturnType<typeof useAccount>; disabled?: boolean };
 
 export function AccountControls({ account, disabled }: Props) {
+	const [checking, setChecking] = useState(false);
 	if (!account) return null;
 	const { identity, pending, error, handleAccount } = account;
 	return <section aria-label="LinkVault account" className="account-panel" aria-busy={pending}>
@@ -88,10 +128,13 @@ export function AccountControls({ account, disabled }: Props) {
 			<button type="button" disabled={disabled || pending} onClick={handleAccount}>
 				<LogOut size={15} /> Sign out
 			</button>
-		</div> : <button className="secondary" disabled={disabled || pending} type="button" onClick={handleAccount}>
+		</div> : <button className="secondary" disabled={disabled || pending} type="button" onClick={() => setChecking(true)}>
 			<LogIn size={17} /> {pending ? "Connecting…" : "Continue with Google"}
 		</button>}
+		{checking && !identity && <SignInGate close={() => setChecking(false)}
+			continueLogin={() => { setChecking(false); void handleAccount(); }} />}
 		{error ? <p className="error" role="alert">{error}</p>
+			: account.notice ? <p role="status">{account.notice}</p>
 			: !identity && <p>Sign in to access an encrypted cloud vault, or continue locally.</p>}
 	</section>;
 }

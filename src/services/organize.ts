@@ -45,3 +45,12 @@ export function removeFolder(vault: Vault, id: string, moveTo: string): Vault {
 			? { ...item, folderId: moveTo, updatedAt } : item),
 	};
 }
+
+export function changeRule(vault: Vault, site: string, folderId: string): Vault {
+	if (!vault.rules.some(rule => rule.site === site)) throw new Error("Unknown website rule.");
+	if (folderId && !vault.folders.some(folder => folder.id === folderId)) throw new Error("Choose an existing folder.");
+	const rules = folderId
+		? vault.rules.map(rule => rule.site === site ? { ...rule, folderId } : rule)
+		: vault.rules.filter(rule => rule.site !== site);
+	return { ...vault, rules };
+}

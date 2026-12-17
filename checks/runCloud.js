@@ -20,8 +20,10 @@ try {
 		NEXT_PUBLIC_SUPABASE_URL: "https://linkvault-test.supabase.co",
 		NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_linkvault_test",
 	});
+	run(["server/buildHeaders.js"]);
 	run(["checks/browser.js"], { LINKVAULT_TEST_AUTH: "1" });
 } finally {
 	console.log("Rebuilding the static export with the usual project settings.");
 	run(build);
+	run(["server/buildHeaders.js"]);
 }

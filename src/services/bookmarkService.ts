@@ -68,6 +68,7 @@ export function saveBookmark(vault: Vault, input: SaveInput): SaveResult {
 	const bookmark: Bookmark = {
 		id: crypto.randomUUID(),
 		url: link.url,
+		originalUrl: input.url.trim(),
 		title: input.title?.trim() || link.host,
 		platform: link.platform,
 		folderId,
@@ -96,6 +97,7 @@ export function editBookmark(vault: Vault, id: string, edit: BookmarkEdit): Vaul
 	const moved = moveBookmark(vault, id, edit.folderId);
 	const changes = {
 		url: link.url,
+		originalUrl: edit.url.trim(),
 		title: edit.title.trim() || link.host,
 		platform: link.platform,
 		notes: edit.notes,
@@ -104,7 +106,12 @@ export function editBookmark(vault: Vault, id: string, edit: BookmarkEdit): Vaul
 	};
 	return {
 		...moved,
-		bookmarks: moved.bookmarks.map((item) => item.id === id ? { ...item, ...changes } : item),
+		bookmarks: moved.bookmarks.map(item => {
+			if (item.id !== id) return item;
+			const updated = { ...item, ...changes };
+			if (item.url !== changes.url) delete updated.previewId;
+			return updated;
+		}),
 	};
 }
 

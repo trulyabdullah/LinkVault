@@ -1,3 +1,4 @@
+import { PolicyLinks } from "./Policies";
 import { useState, type FormEvent } from "react";
 import {
 	ArrowRight, Cloud, FileUp, Link2, LoaderCircle, LockKeyhole,
@@ -15,6 +16,7 @@ import { PassphraseField } from "./PassphraseField";
 import { RestoreDialog } from "./VaultBackups";
 import { PendingRecoveryDialog } from "./RecoveryKey";
 import { VaultSecurity } from "./VaultSecurity";
+import { DeleteAccountDialog } from "./DeleteAccountDialog";
 import "./access.css";
 import "./cloud.css";
 
@@ -41,6 +43,7 @@ export function VaultAccess({
 	const [error, setError] = useState("");
 	const [restoring, setRestoring] = useState(false);
 	const [resetting, setResetting] = useState(false);
+	const [deleting, setDeleting] = useState(false);
 	const [pending, setPending] = useState<PendingRecovery | null>(null);
 	const creating = mode === "create";
 	const store = cloud ?? localStore;
@@ -155,11 +158,18 @@ export function VaultAccess({
 						{creating && <button onClick={() => setRestoring(true)} disabled={busy}><FileUp size={16} /> Restore backup</button>}
 						<button onClick={onDemo} disabled={busy}>Explore the demo <ArrowRight size={16} /></button>
 					</div>}
+				{mode !== "checking" && <PolicyLinks notice />}
+				{cloud && account?.identity && mode !== "checking" &&
+					<button className="account-delete-link" type="button" disabled={busy}
+						onClick={() => setDeleting(true)}>Delete account</button>}
 			</div>
 		</section>
 		{restoring && <RestoreDialog current={null} store={store} onRestored={onUpdated} close={() => setRestoring(false)} />}
 		{pending && <PendingRecoveryDialog pending={pending} confirmLabel="Finish setup"
 			onActivated={onUpdated} close={() => setPending(null)} />}
 		{resetting && <VaultSecurity mode="reset" current={null} store={store} onUpdated={onUpdated} close={() => setResetting(false)} />}
+		{deleting && cloud && account?.identity && <DeleteAccountDialog
+			ownerId={account.identity.id} accountLabel={account.identity.label}
+			pending={status.pending} close={() => setDeleting(false)} />}
 	</main>;
 }

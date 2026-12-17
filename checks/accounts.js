@@ -1,3 +1,4 @@
+import { useFixture } from "./fixtureApi.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
@@ -16,7 +17,7 @@ export async function checkAccounts(browser, origin) {
 	let challenge;
 	let cancel = true;
 	context.on("page", tab => tab.on("pageerror", error => errors.push(error.message)));
-	await context.route("**/*", async route => {
+	const intercept = async route => {
 		const request = route.request();
 		const url = new URL(request.url());
 		if (url.origin === origin) return route.continue();
@@ -42,7 +43,10 @@ export async function checkAccounts(browser, origin) {
 			const data = request.postDataJSON();
 			assert.equal(data.auth_code, "fixture-code");
 			assert.equal(createHash("sha256").update(data.code_verifier).digest("base64url"), challenge);
-			const payload = Buffer.from(JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url");
+			const payload = Buffer.from(JSON.stringify({
+				sub: user.id, role: "authenticated", session_id: "original-session",
+				exp: Math.floor(Date.now() / 1000) + 3600,
+			})).toString("base64url");
 			return route.fulfill({ headers, json: {
 				access_token: "e30." + payload + ".ZmFrZQ", token_type: "bearer",
 				expires_in: 3600, refresh_token: "fixture-refresh", user,
@@ -54,7 +58,9 @@ export async function checkAccounts(browser, origin) {
 		}
 		errors.push("Unexpected auth call");
 		return route.abort();
-	});
+	};
+	await context.route("**/*", intercept);
+	await useFixture(context, intercept, user);
 
 	try {
 		const page = await context.newPage();
@@ -64,17 +70,35 @@ export async function checkAccounts(browser, origin) {
 		if (process.env.VAULT_SCREENSHOTS) {
 			await page.screenshot({ path: resolve(process.env.VAULT_SCREENSHOTS, "account.png"), fullPage: true });
 		}
+		async function signInAsAdult() {
+			await signIn.click();
+			await page.getByLabel("Age range").selectOption("adult");
+			await page.getByRole("checkbox", { name: /I agree/ }).check();
+			await button(page, "Go to Google").click();
+		}
 		await signIn.click();
+		await page.getByLabel("Age range").selectOption("child");
+		assert.ok(await button(page, "Go to Google").isDisabled());
+		await page.getByLabel("Age range").selectOption("teen");
+		await page.getByLabel("Where do you live?").selectOption("india");
+		assert.ok(await button(page, "Go to Google").isDisabled());
+		await button(page, "Cancel").click();
+		assert.deepEqual(calls, []);
+		await signInAsAdult();
 		await page.getByText(/sign-in didn’t finish/).waitFor();
 		assert.equal(page.url(), origin + "/");
 		assert.ok(!(await page.locator("body").innerText()).includes("test-detail"));
 		cancel = false;
-		await signIn.click();
+		await signInAsAdult();
 		await page.getByText(user.email).waitFor();
 		assert.equal(page.url(), origin + "/");
 		await page.reload();
 		await page.getByText(user.email).waitFor();
 		const signedInState = await context.storageState();
+		assert.equal(signedInState.cookies.length, 2);
+		assert.ok(signedInState.cookies.every(c => c.httpOnly && c.secure && c.sameSite === "Lax"));
+		assert.equal(await page.evaluate(() => document.cookie), "");
+		assert.ok(!JSON.stringify(signedInState.origins).includes("fixture-refresh"));
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 		await page.getByLabel("Passphrase", { exact: true }).fill(phrase);
 		await page.getByLabel("Confirm passphrase", { exact: true }).fill(phrase);

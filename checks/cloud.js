@@ -1,6 +1,8 @@
+import { useFixture } from "./fixtureApi.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { checkDeletion } from "./deletion.js";
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const field = (page, label) => page.getByLabel(label, { exact: true });
@@ -51,7 +53,7 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		const device = { offline: false, dropResponse: false, corrupt: false };
 		const page = await context.newPage();
 		page.on("pageerror", error => errors.push(error.message));
-		await context.route("**/*", async route => {
+		const intercept = async route => {
 			const request = route.request();
 			const url = new URL(request.url());
 			if (url.origin === origin) return route.continue();
@@ -96,10 +98,12 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 				return route.abort("connectionclosed");
 			}
 			return reply([metadata], request.method() === "POST" ? 201 : 200);
-		});
+		};
+		await context.route("**/*", intercept);
+		await useFixture(context, intercept, user);
 		await page.goto(origin);
 		await page.getByText(user.email).waitFor();
-		return Object.assign(device, { page });
+		return Object.assign(device, { page, intercept });
 	}
 
 	try {
@@ -113,6 +117,7 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		await button(first, "Favorite " + title).waitFor();
 		assert.equal(row, null);
 		await settings(first, false);
+		assert.equal(await button(first, "Delete account").count(), 0);
 		await button(first, "Copy to cloud").click();
 		await screenshot(first, "copy-cloud");
 		await button(first, "Cancel").click();
@@ -140,6 +145,28 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		await button(second, "Favorite " + title).waitFor();
 		await screenshot(second, "phone-synced");
 		assert.ok(await second.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+		for (const page of [first, second]) {
+			await settings(page);
+			await button(page, "Delete account").click();
+			const dialog = page.getByRole("dialog", { name: "Delete account?" });
+			await dialog.getByText(user.email, { exact: true }).waitFor();
+			assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+			if (page === first) {
+				const downloading = page.waitForEvent("download");
+				await button(dialog, "Download backup").click();
+				const backup = await downloading;
+				assert.deepEqual(await readFile(await backup.path()), Buffer.from(row.encrypted_snapshot.slice(2), "hex"));
+				await page.keyboard.press("Escape");
+			} else {
+				await button(dialog, "Cancel").click();
+			}
+			await dialog.waitFor({ state: "hidden" });
+			await button(page, "Edit " + title).waitFor();
+			assert.equal(writes, 1);
+		}
+		console.log("Verified cloud-only account dialog, encrypted export and safe cancellation on desktop and mobile.");
+
 		const initialReads = downloads;
 		await button(second, "Edit " + title).click();
 		await field(second, "Title").fill("Phone draft");
@@ -249,6 +276,11 @@ export async function checkCloud(browser, origin, { signedInState, user, endpoin
 		await unlock(fresh.page, replacement);
 		await synced(fresh.page);
 		await button(fresh.page, "Edit " + title).waitFor();
+		await first.reload();
+		await button(first, "Cloud vault").click();
+		await unlock(first, replacement);
+		await synced(first);
+		await checkDeletion(first, { origin, endpoint, user, signedInState, title, phrase, intercept: laptop.intercept });
 		for (const context of contexts.splice(0)) await context.close();
 		row = null;
 		const empty = await device(375);

@@ -36,6 +36,7 @@ function collectIds(items: unknown[]): Set<string> | undefined {
 export function isVault(value: unknown): value is Vault {
 	if (!isObject(value)) return false;
 	const { folders, tags, bookmarks, rules } = value;
+	if (value.previewDefault !== undefined && !["ask", "always", "never"].some(v => v === value.previewDefault)) return false;
 	if (!Array.isArray(folders) || !Array.isArray(tags)
 		|| !Array.isArray(bookmarks) || !Array.isArray(rules)) return false;
 
@@ -55,6 +56,8 @@ export function isVault(value: unknown): value is Vault {
 	for (const item of bookmarks) {
 		if (!isObject(item) || !hasText(item.id) || ids.has(item.id)
 			|| !hasText(item.url) || normalizeURL(item.url) !== item.url || urls.has(item.url)
+			|| (item.originalUrl !== undefined && (!hasText(item.originalUrl) || normalizeURL(item.originalUrl) !== item.url))
+			|| (item.previewId !== undefined && (!hasText(item.previewId) || !/^[a-f0-9-]{36}$/.test(item.previewId)))
 			|| !hasText(item.title) || !hasText(item.platform)
 			|| typeof item.notes !== "string" || typeof item.favorite !== "boolean"
 			|| !hasText(item.createdAt) || !hasText(item.updatedAt)

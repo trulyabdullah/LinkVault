@@ -2,13 +2,19 @@
 
 Paste a link once, find it later, and keep its contents private. A bookmark belongs to exactly one folder. It can have many tags. A site rule chooses the default folder for future saves.
 
+**Local review build · 17 December 2026** — See the [privacy and launch review](docs/privacy-review.md) for the six legal questions, test evidence and decisions still open. Public hosting and invitations are on hold for owner review.
+
 ## Start here
 
-Run `npm run dev` in this folder and open the local URL printed by Next.js. Use **Explore the demo** for nine temporary bookmarks, or **Create vault** to start an empty library in this browser. Pick a unique practice passphrase of at least 12 characters and keep a copy somewhere safe. Refreshing locks a saved vault. Use the same browser profile and address, including the port, to reopen it.
+Run `npm run dev` in this folder and open the local URL printed by the development server. Use **Explore the demo** for nine temporary bookmarks, or **Create vault** to start an empty library in this browser. Pick a unique practice passphrase of at least 12 characters and keep a copy somewhere safe. Refreshing locks a saved vault. Use the same browser profile and address, including the port, to reopen it.
 
 **Try the local vault** — Save a public link with a tag and a note, mark it as a favorite, and refresh. Try a wrong passphrase, then enter the correct one and search for a word in your note. Clear the search and check Favorites. Use **Lock vault** when you finish.
 
 Signing in leaves your local vault in this browser. Clearing site data removes the local copy and any unsynced changes. Use practice links while the security design is under review.
+
+**Settings** is in the sidebar and phone menu. Change website destinations for future saves, forget a rule, or set the default for new YouTube previews. Select several tags to require all of them. Collapsing Folders or Tags keeps filters active.
+
+**Account migration** — Sign in again after updating from the earlier browser-token build. The app clears old Supabase token entries. It retains vaults and encrypted offline copies. To test auth locally, start with `npm run dev` rather than serving just the exported files. The [same-origin API](functions/api/linkvault.ts) runs through [the local adapter](server/adapter.js) and is required for accounts.
 
 ### Sync between devices
 
@@ -122,9 +128,9 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 
 - [x] Add bookmark editing, favorite toggling, moving and deletion with undo. Check edited URLs against other bookmarks.
 - [x] Add folder creation, renaming and deletion. Move contents before removing a folder and forget its rules.
-- [ ] Let users inspect and change a rule without moving previous saves.
+- [x] Let users inspect and change a rule without moving previous saves.
 - [x] Build tag creation, renaming, deletion, attachment and removal. Deleting a tag keeps every bookmark.
-- [ ] Let users expand or collapse **Folders** and **Tags** independently in the desktop sidebar and mobile menu. Make each heading a keyboard-accessible toggle with a chevron. Keep the **+** buttons visible and preserve the active filter when a section collapses.
+- [x] Let users expand or collapse **Folders** and **Tags** independently in the desktop sidebar and mobile menu. Make each heading a keyboard-accessible toggle with a chevron. Keep the **+** buttons visible and preserve the active filter when a section collapses.
 
 **Checkpoint** — Rename a folder and a tag, then delete both. Verify all bookmarks still have exactly one valid folder and every tag ID resolves. Learn immutable array updates and relationships by ID.
 
@@ -132,18 +138,19 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 
 - [x] Search titles, URLs and tag names. Filter by one folder or tag and sort by date or title.
 - [x] Add note and folder name search and a Favorites view.
-- [ ] Combine multiple tag filters.
-- [ ] Keep the original URL for opening. Compare parsed URLs conservatively. Treat different video IDs, search terms, timestamps and fragments as distinct. Add site-specific equivalences only with examples showing what must stay distinct.
+- [x] Combine multiple tag filters.
+- [x] Keep the original URL for opening. Compare parsed URLs conservatively. Treat different video IDs, search terms, timestamps and fragments as distinct. Add site-specific equivalences only with examples showing what must stay distinct.
 
 **Checkpoint** — Find a link by a word in its note plus two tags. Clear the filters and recover the full list. Searches should produce no network requests.
 
 ### 5. Protect data before persistence
 
-- [ ] Write down what the service can see and the recovery policy below. Agree on a versioned encrypted format and review the design before storing real data.
+- [x] Document [data visibility, recovery and the versioned encrypted format](docs/privacy-review.md#vault-and-recovery-review). Independent review remains a launch task.
 - [x] Create a local vault, unlock it, commit encrypted changes and lock manually or after 15 minutes of inactivity. Store the wrapped vault key, its version and salt, the IV and ciphertext in [IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API).
 - [x] Add passphrase changes and offline recovery for local vaults and encrypted backups.
 - [x] Add encrypted export and import. Check the format version, decrypted structure, IDs and URLs. Preview before replacement and preserve the existing vault if a write fails.
-- [ ] Measure storage limits and test restoring large vaults across browsers and phones.
+- [x] Record the browser’s estimated storage quota and restore a 5,000-bookmark backup in a phone-sized viewport. See [the browser test](checks/privacy.js).
+- [ ] Repeat on physical iOS and Android devices, including a nearly full device. Browser estimates do not guarantee writable storage.
 
 **Checkpoint** — Refresh into a locked vault. Try a wrong passphrase, a corrupted backup and a successful recovery on a second browser. No failure should overwrite good data. Learn async code and browser storage.
 
@@ -152,7 +159,7 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 - [x] Add [Google sign-in through Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), sign-out, session restoration, locking on account changes and explicit copying of a local vault.
 - [x] Store one encrypted snapshot per account. Keep the owner ID, revision and update time separate from the encrypted backup. Isolate accounts using [Postgres row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security).
 - [x] Batch edits, check the expected revision atomically and fetch changed snapshots. Keep offline edits and surface a conflict if both copies change.
-- [ ] Move login sessions out of `localStorage` and use a [session cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) with `HttpOnly`, `Secure` and `SameSite=Lax`. Add a same-origin backend alongside the static site to handle the Google callback, [Supabase token refresh](https://supabase.com/docs/guides/auth/server-side/advanced-guide), authenticated requests and sign-out. Protect writes against CSRF. Keep vault keys and decryption in the browser.
+- [x] Move login sessions out of `localStorage` and use a [session cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) with `HttpOnly`, `Secure` and `SameSite=Lax`. Add a same-origin backend alongside the static site to handle the Google callback, [Supabase token refresh](https://supabase.com/docs/guides/auth/server-side/advanced-guide), authenticated requests and sign-out. Protect writes against CSRF. Keep vault keys and decryption in the browser.
 - [x] Implement account deletion with fresh Google verification, explicit confirmation and an optional encrypted export. Clear only the affected account’s cache on this device and explain the limits for backups and offline devices.
 - [x] Deploy the [account deletion function](supabase/functions/delete-account/index.ts) with JWT verification enabled. Check browser preflight and reject requests without a user session.
 - [ ] Verify the live Google redirect with a disposable account. Cancel on the final screen and check that the account and its vault are still accessible.
@@ -161,20 +168,21 @@ Review of the original project at `99f0972`. The repository had 11 tracked files
 
 ### 7. Add optional link previews
 
-- [ ] Add a **Fetch link preview** toggle to each bookmark’s add and edit forms. In **Settings → Privacy**, offer **Ask every time** (default, toggle off), **Always fetch** and **Never fetch**. Let the user override the default for one link. Reapply the default if the URL changes. Changing the default must never fetch existing bookmarks in bulk.
-- [ ] Before fetching, name the services that will receive the link or video ID. Explain that a direct request also reveals the device’s IP address to the provider. Keep folder detection local and make saving work without a preview. Leave user-entered titles alone.
-- [ ] Start with public YouTube videos. Extract the video ID locally, drop tracking parameters and request the title, author and thumbnail from [YouTube’s oEmbed endpoint](https://oembed.com/providers.json) where available. Use a description only if supplied. Use local covers for unavailable, private or unsupported links, including Instagram while [its oEmbed response lacks thumbnails](https://developers.facebook.com/docs/graph-api/changelog/non-versioned-changes/nvc-2025).
-- [ ] Prefer a direct browser request where the provider permits it. If CORS prevents reading metadata, offer signed-in users a disclosed [Supabase Edge Function](https://supabase.com/docs/guides/functions/cors) for supported providers. Accept only a known provider and validated ID, construct the destination on the server and reject redirects. Verify the session, restrict browser origins, rate-limit calls and cap response sizes and timeouts. Keep links and tokens out of logs. Return only validated fields and never render provider HTML.
-- [ ] Fetch once on save or explicit refresh. Encrypt permitted metadata with the bookmark. Keep permitted thumbnail bytes in a bounded, encrypted device cache outside the synced snapshot. On a cache miss, show a local cover until the user requests the image. Turning previews off removes fetched fields and cached images while preserving user edits.
-- [ ] Measure [free function usage](https://supabase.com/docs/guides/functions/pricing) and bandwidth. Limit requests and fall back to local covers when the budget runs out. Keep image traffic out of the function where possible.
+- [x] Add a **Fetch link preview** toggle to each bookmark’s add and edit forms. In **Settings → Privacy**, offer **Ask every time** (default, toggle off), **Always fetch** and **Never fetch**. Let the user override the default for one link. Reapply the default if the URL changes. Changing the default must never fetch existing bookmarks in bulk.
+- [x] Before fetching, name the services that will receive the link or video ID. Explain that a direct request also reveals the device’s IP address to the provider. Keep folder detection local and make saving work without a preview. Leave user-entered titles alone.
+- [x] Start with public YouTube videos. Extract the video ID locally, drop tracking parameters and request the title, author and thumbnail from [YouTube’s oEmbed endpoint](https://oembed.com/providers.json) where available. Use a description only if supplied. Use local covers for unavailable, private or unsupported links, including Instagram while [its oEmbed response lacks thumbnails](https://developers.facebook.com/docs/graph-api/changelog/non-versioned-changes/nvc-2025).
+- [x] Use direct credential-free requests for supported YouTube previews. Both endpoints returned CORS headers in the local check. If a provider blocks a request, save the bookmark with a local cover. Reassess a provider-specific authenticated proxy only if direct access stops working.
+- [x] Fetch on save or explicit refresh. Save a random reference in the encrypted bookmark. Keep the fetched text and image in a bounded, encrypted device cache for up to seven days. This revises the initial plan to sync provider text so that provider content stays out of permanent exports. Removing the preview preserves user edits.
+- [x] Limit preview attempts to 10 per minute per tab, 16 KiB of JSON, 192 KiB per JPEG and a five-second deadline. Preview traffic uses zero server function invocations. Measure actual authentication, deletion and sync usage in the pilot.
 
 **Checkpoint** — Verify that saving with previews off, opening the dashboard, searching, restoring and syncing never trigger preview requests. Test per-link overrides, a changed URL, an unsupported site, an offline save and a failed preview. Confirm that preview data stays encrypted in storage and that loading a vault on another device does not contact the provider.
 
 ### 8. Prepare the first 100 users
 
-- [ ] Add browser tests for the complete save, search, recovery and delete flows. Check accessibility, phone layouts, offline errors, long URLs, empty states and performance with a large sample vault.
-- [ ] Review dependencies, content security policy, input handling, key management, database policies and recovery with a security reviewer before relying on privacy claims. Check browser storage, traffic and logs with distinctive fake secrets.
-- [ ] Deploy the static build to a [Cloudflare Pages subdomain](https://developers.cloudflare.com/pages/framework-guides/nextjs/deploy-a-static-nextjs-site/). Test with your own sample data first, then invite a small group. Check usage before widening access. Publish clear privacy, recovery, deletion and backup guidance.
+- [x] Add browser tests for the complete save, search, recovery and delete flows. Check accessibility, phone layouts, offline errors, long URLs, empty states and performance with a large sample vault.
+- [x] Check dependencies, generated CSP, input validation, key handling, local SQL policy tests, device storage and traffic with synthetic secrets.
+- [ ] Obtain independent security review and complete the [prelaunch checklist](docs/privacy-review.md#before-a-public-launch).
+- [ ] After owner approval, deploy the export **and** [the Pages Function](functions/api/linkvault.ts) to [Cloudflare Pages](https://developers.cloudflare.com/pages/functions/). Recheck provider configuration and the production redirect, test with a disposable account, then monitor a small pilot before inviting more users.
 
 **Checkpoint** — A new user can sign up, save a link, retrieve it elsewhere, recover a backup and delete their account. Record actual storage and bandwidth before opening registration further.
 

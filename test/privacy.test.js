@@ -38,6 +38,31 @@ test("account creation checks eligibility, consent version, origin, JSON and cus
 	assert.equal((await api({ action: "delete", ownerId })).status, 401);
 });
 
+test("Google callback uses a Pages-compatible token exchange and refuses redirects", async () => {
+	const begin = () => api({ action: "start", eligible: true, terms: policyVersion });
+	const callback = async (result) => {
+		const start = await begin();
+		const cookie = start.headers.get("set-cookie").split(";")[0];
+		const calls = [];
+		const response = await api({ action: "callback", code: "test-code" }, { cookie }, async (url, init) => {
+			calls.push({ url, method: init.method, redirect: init.redirect });
+			return result;
+		});
+		assert.deepEqual(calls, [{
+			url: env.NEXT_PUBLIC_SUPABASE_URL + "/auth/v1/token?grant_type=pkce",
+			method: "POST", redirect: "manual",
+		}]);
+		return response;
+	};
+	const ok = await callback(Response.json({ user: { id: ownerId }, access_token: "access", refresh_token: "refresh" }));
+	assert.deepEqual(await ok.json(), { signedIn: true });
+	assert.match(ok.headers.get("set-cookie"), /__Host-lv-access=access/);
+	const blocked = await callback(Response.redirect("https://other.invalid/", 307));
+	assert.equal(blocked.status, 503);
+	assert.equal(blocked.headers.has("location"), false);
+	assert.doesNotMatch(blocked.headers.get("set-cookie"), /__Host-lv-(access|refresh)=/);
+});
+
 test("refresh stays in cookies and matching identity is required for writes", async () => {
 	const calls = [];
 	const send = async (url, init) => {

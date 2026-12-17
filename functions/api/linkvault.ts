@@ -58,9 +58,11 @@ export async function handleAccount(request: Request, env: Settings, send: typeo
 		const publicKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
 		const url = new URL(env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "");
 		if (url.protocol !== "https:" || url.href !== url.origin + "/" || !publicKey?.startsWith("sb_publishable_")) return fail(503);
-		const api = (path: string, token = "", body?: object, method = body ? "POST" : "GET") =>
-			send(url.origin + path, {
-				method, redirect: "error", signal: AbortSignal.timeout(25_000),
+		const api = async (path: string, token = "", body?: object, method = body ? "POST" : "GET") => {
+			// Pages rejects redirect: "error" without a compatibility flag. Stop at the
+			// first response so credentials can never be forwarded to a redirect target.
+			const response = await send(url.origin + path, {
+				method, redirect: "manual", signal: AbortSignal.timeout(25_000),
 				headers: {
 					apikey: publicKey, "Content-Type": "application/json",
 					...(token && { Authorization: "Bearer " + token }),
@@ -68,6 +70,9 @@ export async function handleAccount(request: Request, env: Settings, send: typeo
 				},
 				...(body && { body: JSON.stringify(body) }),
 			});
+			if (response.status >= 300 && response.status < 400) throw new Error("Unexpected Supabase redirect");
+			return response;
+		};
 		const install = (tokens: Tokens) => {
 			if (!tokens.access_token || !tokens.refresh_token || !tokens.user?.id) throw new Error("Missing session");
 			setCookie("access", tokens.access_token);

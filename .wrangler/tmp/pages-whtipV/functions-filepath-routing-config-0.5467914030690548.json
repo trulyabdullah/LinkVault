@@ -1,0 +1,13 @@
+{
+  "routes": [
+    {
+      "routePath": "/api/linkvault",
+      "mountPath": "/api",
+      "method": "",
+      "module": [
+        "api/linkvault.ts:onRequest"
+      ]
+    }
+  ],
+  "baseURL": "/"
+}

@@ -1,6 +1,8 @@
+import { BookmarkMenu, MoveDialog } from "./BookmarkMenu";
+import { ImportBookmarks } from "./ImportBookmarks";
 import { Settings } from "./Settings";
 import { cleanPreviews } from "../services/previews";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	ArrowDownWideNarrow,
 	BookmarkCheck,
@@ -70,6 +72,7 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 	const [sort, setSort] = useState("Newest first");
 	const [list, setList] = useState(false);
 	const [panel, setPanel] = useState<Panel | null>(null);
+	const closeMenu = useCallback(() => setPanel(current => current?.kind === "actions" ? null : current), []);
 	const [notice, setNotice] = useState<{
 		text: string;
 		undo: Vault | null;
@@ -399,6 +402,8 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 									vaultKey={local?.vaultKey}
 									tags={tagsFor(item)}
 									folder={folderName(item)}
+									menuOpen={panel?.kind === "actions" && panel.item.id === item.id}
+									onMenu={target => setPanel({ kind: "actions", ...target })}
 									onStar={() =>
 										apply(toggleFavorite(vault, item.id))
 									}
@@ -447,6 +452,18 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 				</div>
 			</main>
 
+			{panel?.kind === "actions" && <BookmarkMenu target={panel} close={closeMenu}
+				edit={() => setPanel({ kind: "bookmark", item: panel.item })}
+				remove={() => setPanel({ kind: "bookmark", item: panel.item, confirmDelete: true })}
+				move={() => setPanel({ kind: "move", item: panel.item })}
+				star={() => {
+					closeMenu();
+					void apply(toggleFavorite(vault, panel.item.id));
+				}}
+				notify={text => setNotice({ text, undo: null })}
+			/>}
+			{panel?.kind === "move" && <MoveDialog item={panel.item} {...formProps} />}
+			{panel?.kind === "import" && <ImportBookmarks mode={demo ? "demo" : local?.cloud ? "cloud" : "local"} {...formProps} />}
 			{panel?.kind === "menu" && (
 				<Dialog title="Navigation" close={close} drawer>
 					{sidebar}

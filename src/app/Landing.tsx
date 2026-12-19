@@ -1,5 +1,6 @@
+import { SortingPreview } from "./SortingPreview";
 import { useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, FolderClosed, LockKeyhole, Menu, Play, Plus, Search, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, LockKeyhole, Menu, Play, Plus, Search, ShieldCheck, X } from "lucide-react";
 import { Brand, SiteMark } from "./Brand";
 import { PolicyLinks } from "./Policies";
 import { exampleVault } from "./examples";
@@ -7,7 +8,7 @@ import "./landing.css";
 
 const platforms = ["YouTube", "GitHub", "Instagram", "Reddit", "ChatGPT", "LinkedIn"];
 const features = [
-	["Automatic folders", "Paste a link and it goes into its site’s folder. Pick a folder for an unfamiliar site and LinkVault remembers it next time."],
+	["Automatic folders", "Paste a link or import your browser bookmarks. LinkVault groups them by website and puts unfamiliar imports in Unsorted."],
 	["Tags and notes", "Keep related links together across folders. Add a note to remember why you saved each one."],
 	["Quick search", "Find a bookmark by title, site, note or tag. Search runs right on your device."],
 ];
@@ -27,14 +28,13 @@ function FeaturePreview() {
 	const [sample] = useState(exampleVault);
 	const tag = sample.tags.find(item => item.name === "Design")!;
 	const examples = sample.bookmarks.filter(item => {
-		if (active === 0) return item.platform === "GitHub";
 		if (active === 1) return item.tagIds.includes(tag.id);
 		return item.title.includes("NASA");
 	});
 	return <section className="showcase section-block" id="features" aria-label="Features">
 		<div>
 			<div className="kicker">Features</div>
-			<h2>From saved<br />to found<span>.</span></h2>
+			<h2>See how<br />it works<span>.</span></h2>
 			<div className="feature-options">
 				{features.map(([title, description], index) =>
 					<div key={title}>
@@ -46,12 +46,12 @@ function FeaturePreview() {
 			</div>
 		</div>
 		<div className="preview-stage" id="feature-preview">
-			<div className="sample" key={active} aria-live="polite">
+			{active === 0 ? <SortingPreview /> : <div className="sample" key={active} aria-live="polite">
 				<div className="sample-field">
-					<Search size={17} />{["github.com/facebook/react", "#Design", "NASA"][active]}
+					<Search size={17} />{active === 1 ? "#Design" : "NASA"}
 				</div>
 				<div className="sample-label">
-					{active === 0 ? <><FolderClosed size={18} /> GitHub</> : active === 1 ? "Tagged with Design" : "Search results"}
+					{active === 1 ? "Tagged with Design" : "Search results"}
 					<small>{examples.length}</small>
 				</div>
 				{examples.map(item => <div key={item.id} className="sample-link">
@@ -59,7 +59,7 @@ function FeaturePreview() {
 					<div className="truncate">{item.title}<small>{item.notes || new URL(item.url).host}</small></div>
 					<Check size={16} />
 				</div>)}
-			</div>
+			</div>}
 		</div>
 	</section>;
 }
@@ -95,8 +95,8 @@ export function Landing() {
 			<section className="hero">
 				<div className="hero-copy">
 					<div className="eyebrow"><ShieldCheck size={17} /> End-to-end encrypted</div>
-					<h1>All your links.<br />One vault<span>.</span></h1>
-					<p>Save links from anywhere. LinkVault sorts them by site and keeps them private across your devices.</p>
+					<h1>Where did I<br />save that link<span>?</span></h1>
+					<p>Bookmarks in one browser, posts in another app, links buried in chats. LinkVault sorts them by website in one searchable library.</p>
 					<div className="hero-actions">
 						<StartLink />
 						<a className="cta outline" href="#demo"><Play size={16} /> Try demo</a>

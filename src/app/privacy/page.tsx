@@ -29,6 +29,15 @@ export default function Privacy() {
 				update times. We do not sell your data, serve ads, record
 				sessions or send marketing emails.
 			</p>
+			<h2>Browser bookmarks</h2>
+			<p>
+				When you choose an HTML export, LinkVault reads it in your browser.
+				The optional desktop extension reads bookmark titles and URLs when
+				you ask it to send them to the open import dialog. You review the
+				folder counts before saving. Importing does not open the links,
+				load previews or change your browser’s bookmarks. Cloud vaults sync
+				the encrypted result. You can remove the extension after use.
+			</p>
 			<h2 id="storage">Cookies and device storage</h2>
 			<p>
 				When you sign in we use first-party HttpOnly cookies for access

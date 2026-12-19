@@ -32,14 +32,37 @@ export function findBookmarkByURL(vault: Vault, input: string): Bookmark | null 
 	return url ? findByNormalizedURL(vault, url) : null;
 }
 
+type ParsedLink = NonNullable<ReturnType<typeof parseLink>>;
+
+export function siteForLink(link: ParsedLink) {
+	return link.platform === "Unknown" ? "host:" + link.host : "platform:" + link.platform;
+}
+
 // The form previews the same destination used by saveBookmark.
-export function destinationFor(vault: Vault, link: NonNullable<ReturnType<typeof parseLink>>) {
+export function destinationFor(vault: Vault, link: ParsedLink) {
 	const known = link.platform !== "Unknown";
-	const site = known ? `platform:${link.platform}` : `host:${link.host}`;
+	const site = siteForLink(link);
 	const rule = vault.rules.find((item) => item.site === site);
 	const folder = rule && vault.folders.find((item) => item.id === rule.folderId);
 	if (rule && !folder) throw new Error("Site rule points to a missing folder.");
 	return { site, folder, name: folder?.name ?? (known ? link.platform : "") };
+}
+
+export function newBookmark(link: ParsedLink, input: SaveInput, folderId: string, tagIds: string[]): Bookmark {
+	const now = new Date().toISOString();
+	return {
+		id: crypto.randomUUID(),
+		url: link.url,
+		originalUrl: input.url.trim(),
+		title: input.title?.trim() || link.host,
+		platform: link.platform,
+		folderId,
+		tagIds,
+		notes: input.notes ?? "",
+		favorite: false,
+		createdAt: now,
+		updatedAt: now,
+	};
 }
 
 export function saveBookmark(vault: Vault, input: SaveInput): SaveResult {
@@ -64,20 +87,7 @@ export function saveBookmark(vault: Vault, input: SaveInput): SaveResult {
 		rules = [...rules, { site: destination.site, folderId }];
 	}
 
-	const now = new Date().toISOString();
-	const bookmark: Bookmark = {
-		id: crypto.randomUUID(),
-		url: link.url,
-		originalUrl: input.url.trim(),
-		title: input.title?.trim() || link.host,
-		platform: link.platform,
-		folderId,
-		tagIds: checkedTags(vault, input.tagIds ?? []),
-		notes: input.notes ?? "",
-		favorite: false,
-		createdAt: now,
-		updatedAt: now,
-	};
+	const bookmark = newBookmark(link, input, folderId, checkedTags(vault, input.tagIds ?? []));
 
 	return {
 		status: "saved",

@@ -1,3 +1,4 @@
+import type { MenuTarget } from "./BookmarkMenu";
 import { fetchPreview, savePreview, videoId } from "../services/previews";
 import {
 	useEffect,
@@ -23,15 +24,18 @@ import {
 	type Collection,
 } from "../services/organize";
 
-type LinkPanel = { kind: "bookmark"; item?: Bookmark; url?: string };
+type LinkPanel = { kind: "bookmark"; item?: Bookmark; url?: string; confirmDelete?: boolean };
 type NamePanel = { kind: "name"; group: Collection; id?: string };
 export type Panel =
+	| ({ kind: "actions" } & MenuTarget)
+	| { kind: "move"; item: Bookmark }
 	| LinkPanel
 	| NamePanel
 	| {
 			kind:
 				| "session"
 				| "settings"
+				| "import"
 				| "menu"
 				| "deleteAccount"
 				| "restore"
@@ -249,7 +253,7 @@ export function BookmarkForm({
 	const [folder, setFolder] = useState(item?.folderId ?? "");
 	const [tags, setTags] = useState(item?.tagIds ?? []);
 	const [error, setError] = useState("");
-	const [deleting, setDeleting] = useState(false);
+	const [deleting, setDeleting] = useState(!!panel.confirmDelete);
 	const [previewEnabled, setPreviewEnabled] = useState(item ? !!item.previewId : vault.previewDefault === "always");
 	const [refresh, setRefresh] = useState(false);
 	const [fetching, setFetching] = useState(false);
@@ -533,7 +537,7 @@ export function BookmarkForm({
 					<button
 						type="button"
 						className="secondary"
-						onClick={deleting ? () => setDeleting(false) : close}
+						onClick={deleting && !panel.confirmDelete ? () => setDeleting(false) : close}
 					>
 						Cancel
 					</button>

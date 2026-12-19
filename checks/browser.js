@@ -1,3 +1,4 @@
+import { checkImports } from "./import.js";
 import { checkPrivacy } from "./privacy.js";
 import { fixtureApi } from "./fixtureApi.js";
 // Run after npm run build. Each run gets a new browser context and a new local origin.
@@ -17,7 +18,7 @@ const headers = Object.fromEntries((await readFile(resolve(root, "_headers"), "u
 }));
 const types = {
 	".html": "text/html", ".css": "text/css", ".js": "text/javascript",
-	".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain",
+	".svg": "image/svg+xml", ".webp": "image/webp", ".zip": "application/zip", ".woff2": "font/woff2", ".txt": "text/plain",
 };
 const server = createServer(async (request, response) => {
 	try {
@@ -353,6 +354,7 @@ async function checkSecurity(browser) {
 let browser;
 try {
 	browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
+	await checkImports(browser, origin);
 	await checkPrivacy(browser, origin);
 	if (process.env.LINKVAULT_TEST_AUTH === "1") {
 		const fixture = await checkAccounts(browser, origin);

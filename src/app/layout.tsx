@@ -6,9 +6,9 @@ import "./privacy.css";
 export const viewport: Viewport = { colorScheme: "dark", themeColor: "#000000" };
 
 export const metadata: Metadata = {
-	title: "LinkVault — Private bookmarks",
+	title: "Can’t find a saved link? | LinkVault Bookmark Manager",
 	icons: { icon: "/mark.svg" },
-	description: "Save links in an encrypted vault. Sort by site, search with tags and sync across your devices.",
+	description: "Links scattered across tabs, chats and apps? LinkVault organizes your bookmarks by website so you can search them all in one encrypted library.",
 	referrer: "no-referrer",
 };
 

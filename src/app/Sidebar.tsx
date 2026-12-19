@@ -1,5 +1,5 @@
 import { Brand } from "./Brand";
-import { ChevronDown, Settings, Bookmark, Ellipsis, Folder, Info, Monitor, Plus, ShieldCheck, Star, Tag } from "lucide-react";
+import { ChevronDown, Import, Settings, Bookmark, Ellipsis, Folder, Info, Monitor, Plus, ShieldCheck, Star, Tag } from "lucide-react";
 import { useMemo } from "react";
 import type { Vault } from "../types/vault";
 import type { Collection } from "../services/organize";
@@ -70,6 +70,7 @@ export function Sidebar({ vault, current, choose, open, demo, cloud, collapsed, 
 				</section>;
 			})}
 		</div>
+		<button className="nav-row settings-link" onClick={() => open({ kind: "import" })}><Import size={17} /> Import bookmarks</button>
 		<button className="nav-row settings-link" onClick={() => open({ kind: "settings" })}><Settings size={17} /> Settings</button>
 		<button className="session" onClick={() => open({ kind: "session" })}>
 			{demo ? <><Monitor size={19} /><span>Demo session<small>Resets on refresh</small></span></>

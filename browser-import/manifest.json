@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "LinkVault Import",
+  "version": "1.0.0",
+  "description": "Send bookmark titles and URLs to your open LinkVault import dialog for review.",
+  "permissions": ["activeTab", "scripting", "bookmarks"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Import into LinkVault"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'"
+  }
+}

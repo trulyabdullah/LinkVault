@@ -59,12 +59,12 @@
 }
 .platforms { position: relative; padding-block: clamp(36px, 3.6vw, 58px); }
 .platforms::before { top: 0; }
-.platform { gap: .37em; font-size: clamp(17px,1.6vw,26px); font-weight: 670; color: white; opacity: .6; letter-spacing: -.045em; }
+.platform { gap: .37em; font-size: clamp(14px,1.32vw,21px); font-weight: 670; color: white; opacity: .6; letter-spacing: -.045em; }
 .platform .site-mark { height: 1.24em; width: 1.24em; }
 .platform.YouTube { font-weight: 800; letter-spacing: -.06em; }
 .platform.YouTube .site-mark { width: 1.5em; height: 1.5em; }
 .platform.GitHub, .platform.LinkedIn { font-weight: 790; }
-.platform.Reddit { font-size: clamp(19px,1.8vw,29px); font-weight: 740; }
+.platform.Reddit { font-weight: 740; }
 .platform.Instagram { font-weight: 570; }
 .section-block {
 	display: grid; grid-template-columns: 43fr 57fr; gap: 8%; align-items: center;
@@ -88,30 +88,15 @@
 .feature-options button[aria-pressed=true] :is(small,svg), .faq summary:hover svg { color: var(--red); }
 .feature-options p, .faq details p { margin: -6px 0 24px; font-size: 16px; }
 .preview-stage {
-	display: grid; place-items: center; min-height: 100%; padding: 64px 12%; border-radius: 22px; border: 1px solid #292426;
-	background: radial-gradient(#ffffff1a 1px, transparent 1px) center / 18px 18px, radial-gradient(ellipse at 35% 95%, #580915, transparent 67%), #0a0a0c;
+	display: grid; place-items: center; min-height: 100%; padding: 24px 4%; overflow: hidden; border-radius: 24px; border: 1px solid #322629;
+	background: radial-gradient(ellipse at 50% 110%, #5c07194d, transparent 72%),
+		radial-gradient(#ffffff17 .85px, transparent 1px) center / 18px 18px, #0a090c;
+	box-shadow: inset 0 1px #ffffff05, inset 0 0 55px #0009;
 }
-.sample { width: 100%; min-width: 0; background: #121214; padding: 24px; border: 1px solid #ffffff29; border-radius: 18px; box-shadow: 0 30px 45px #0009; }
-.sample-field, .sample-label, .sample-link { display: flex; gap: 10px; align-items: center; }
-.sample-field { border: 1px solid #323236; background: #090909; color: #bbb; border-radius: 8px; padding: 13px; font-size: 14px; overflow-wrap: anywhere; }
-.sample-label { font-size: 20px; font-weight: 550; margin: 26px 0 12px; }
-.sample-label svg { color: var(--red); }
-.sample-link { padding: 16px 0; border-top: 1px solid #262628; gap: 15px; font-weight: 510; }
-.sample-link svg { margin-left: auto; color: var(--accent); }
-.sample-link small { display: block; overflow: hidden; text-overflow: ellipsis; }
 .security { grid-template-columns: 1fr 1fr; }
 .security p { margin-block: 24px; }
 .security a { display: inline-flex; align-items: center; gap: 8px; font-weight: 550; }
-.lock-art {
-	display: grid; place-items: center; width: min(95%,480px); aspect-ratio: 1; justify-self: center;
-	background: repeating-radial-gradient(circle, #ff183c 0 1px, transparent 1.5px 9px);
-	mask-image: radial-gradient(circle, black 38%, transparent 72%); position: relative;
-}
-.lock-art::before {
-	content: ""; position: absolute; inset: -1% 2% 1% -2%;
-	background: repeating-radial-gradient(ellipse 52% 50% at 45% 47%, #ff213877 0 1px, transparent 1.5px 9px);
-}
-.lock-art svg { overflow: visible; box-sizing: content-box; z-index: 0; padding: 8%; border-radius: 50%; background: #050405; box-shadow: 0 0 50px 20px #000; }
+.security .animated-preview { max-width: 540px; justify-self: center; }
 .faq { align-items: start; }
 .faq summary { list-style: none; cursor: pointer; padding-block: 26px; }
 .faq summary::-webkit-details-marker { display: none; }
@@ -123,7 +108,7 @@
 .landing footer > a:last-child { color: #aaa; font-size: 14px; }
 .landing .policy-links { margin: 0; font-size: 14px; max-width: 500px; }
 @media (prefers-reduced-motion: no-preference) {
-	.sample, .hero-copy { animation: appear .5s ease-out; }
+	.hero-copy { animation: appear .5s ease-out; }
 	.mast nav a::after { transition: transform .2s ease; }
 	.sculpture { animation: reveal .8s ease-out; }
 	@supports (animation-timeline: view()) {
@@ -144,8 +129,11 @@
 	.hero p { max-width: 41vw; }
 	.cta { height: 48px; padding-inline: 22px; font-size: 15px; }
 	.feature-options p { min-height: 78px; }
-	.preview-stage { padding-inline: 7%; }
 	.section-block { gap: 5%; }
+}
+@media (max-width: 950px) {
+	.platforms { display: grid; gap: 22px 6px; grid-template-columns: repeat(3,minmax(0,1fr)); justify-items: center; }
+	.platform { font-size: clamp(11px, 3.45vw, 19px); }
 }
 @media (max-width: 800px) {
 	.landing { --gutter: max(22px,6vw); }
@@ -162,10 +150,8 @@
 	.hero h1 { font-size: clamp(50px, 13.25vw, 86px); }
 	.hero p { max-width: 445px; font-size: 17px; }
 	.sculpture { position: relative; width: min(96%, 480px); align-self: center; right: auto; margin-top: 24px; }
-	.platforms { display: grid; gap: 22px 12px; grid-template-columns: repeat(3,1fr); justify-items: center; }
-	.platform { font-size: clamp(14px, 3.5vw, 19px); }
 	.section-block { grid-template-columns: 1fr; gap: 40px; padding-block: 72px; }
-	.security .lock-art { order: 1; width: min(85%,360px); }
+	.security .animated-preview { order: 1; }
 	.feature-options { margin-top: 28px; }
 	.feature-options p { min-height: 0; }
 	.preview-stage { min-height: 350px; padding-block: 32px; }
@@ -186,11 +172,6 @@
 	.hero p { font-size: 16px; }
 	.hero-actions { gap: 10px; margin-top: 26px; }
 	.cta, .cta.solid { gap: 11px; padding-inline: 20px; font-size: 14px; }
-	.platforms { grid-template-columns: repeat(2,1fr); }
-	.platform { font-size: 17px; }
-	.sample { padding: 16px; }
-	.sample-field { font-size: 12px; }
-	.sample-link { gap: 9px; font-size: 14px; }
 }
 @media (max-width: 365px) {
 	.hero-actions .cta { padding-inline: 14px; gap: 7px; }

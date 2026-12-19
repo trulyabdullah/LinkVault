@@ -373,8 +373,33 @@ try {
 	await page.getByRole("link", { name: "Try demo" }).waitFor();
 	await page.evaluate(() => document.fonts.ready);
 	await screenshot(page, "landing");
+	for (const mark of ["x", "amazon", "googlegemini"]) {
+		const logo = page.locator(`.platforms use[href="/brands.svg#${mark}"]`);
+		assert.ok(await logo.evaluate(el => el.getBBox().width > 0), mark);
+	}
+	const feature = page.locator("#feature-preview");
+	async function checkLoop(stage, subject) {
+		await stage.scrollIntoViewIfNeeded();
+		await stage.locator(".playing").waitFor();
+		const looping = await stage.locator(subject).evaluate(element =>
+			element.getAnimations().some(animation => animation.playState === "running"
+				&& animation.effect.getTiming().iterations === Infinity));
+		assert.ok(looping, subject + " should loop while visible");
+		assert.equal(await page.getByRole("button", { name: /replay/i }).count(), 0);
+	}
+	await checkLoop(feature, ".sort-hub");
+	await page.getByRole("button", { name: /Tags and notes/ }).click();
+	await checkLoop(feature, ".note-field span");
 	await page.getByRole("button", { name: /Quick search/ }).click();
-	await page.locator("#feature-preview").getByText("NASA live streams").waitFor();
+	await checkLoop(feature, ".query-bar span");
+	await checkLoop(page.locator("#security .animated-preview"), ".lock-shackle");
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	for (const scene of await page.locator(".preview-scene").all()) {
+		assert.equal(await scene.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+	}
+	assert.equal(await feature.locator(".search-match:visible").count(), 1);
+	await feature.getByText("NASA live streams").waitFor();
+	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.getByRole("link", { name: "Try demo" }).click();
 	await button(page, "Exit demo").waitFor();
 	assert.equal(await page.locator("article").count(), 7);

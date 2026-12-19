@@ -41,7 +41,7 @@ export function planImport(vault: Vault, links: readonly ImportedLink[]) {
 		seen.add(link.url);
 		const site = siteForLink(link);
 		const unknown = link.platform === "Unknown";
-		let folderId = bySite.get(site) ?? (unknown ? unsorted : undefined);
+		let folderId = bySite.get("host:" + link.host) ?? (unknown ? unsorted : bySite.get(site));
 		if (!folderId) {
 			const result = getOrCreateFolder(folders, unknown ? "Unsorted" : link.platform);
 			folders = result.folders;

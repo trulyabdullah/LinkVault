@@ -24,6 +24,32 @@ test("YouTube aliases share one folder and rule", () => {
 	assert.equal(first.vault.bookmarks.length, 1);
 });
 
+test("X, Amazon and Gemini aliases sort into one folder per platform", () => {
+	let vault = createVault();
+	for (const [name, links] of [
+		["X (Twitter)", ["x.com/a", "mobile.twitter.com/b", "twitter.com/c", "t.co/d"]],
+		["Amazon", ["amazon.com/a", "www.amazon.in/b", "amazon.co.uk/c", "amazon.com.au/d", "amzn.in/e", "a.co/f", "amzn.to/g"]],
+		["Google", ["docs.google.com/a", "google.com/search?q=gemini", "notgemini.google.com"]],
+		["Gemini", ["gemini.google.com/app/a", "g.co/gemini/share/b", "gemini.google.com/share/c"]],
+	]) {
+		for (const link of links) {
+			const result = save(vault, { url: "https://" + link });
+			vault = result.vault;
+			assert.equal(result.bookmark.platform, name, link);
+			assert.equal(result.bookmark.folderId, vault.folders.find(folder => folder.name === name).id, link);
+		}
+	}
+	assert.equal(vault.folders.length, 4);
+	assert.equal(vault.rules.length, 4);
+});
+
+test("lookalike domains and unrelated short links are not matched", () => {
+	for (const link of ["box.com", "faketwitter.com", "notamazon.in", "amazon.in.example", "gemini.google.com.example", "g.co/other", "g.co/gemini/shared"]) {
+		const result = saveBookmark(createVault(), { url: "https://" + link });
+		assert.equal(result.status, "needs-folder", link);
+	}
+});
+
 test("invalid URLs and missing folder choices make no changes", () => {
 	const vault = createVault();
 	assert.equal(saveBookmark(vault, { url: "bad" }).status, "invalid-url");

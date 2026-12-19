@@ -1,0 +1,127 @@
+.security .preview-scene { height: clamp(382px, 94cqw, 502px); }
+.encryption-demo {
+	position: absolute; inset: 0; display: grid; place-items: center; isolation: isolate;
+	--dial: clamp(188px, 55cqw, 294px);
+}
+.encryption-demo::before {
+	content: ""; position: absolute; width: 118%; height: 120%; z-index: -1;
+	background: radial-gradient(circle, #f0082d33, #f0082d14 36%, transparent 63%);
+}
+.vault-dial {
+	position: absolute; width: var(--dial); aspect-ratio: 1; display: grid; place-items: center; isolation: isolate;
+}
+.dial-orbit, .dial-track, .dial-ticks, .dial-pulse { position: absolute; inset: 0; border-radius: 50%; }
+.dial-ticks {
+	background: repeating-conic-gradient(#ff4e61 0deg 1deg, transparent 1.2deg 6deg);
+	mask: radial-gradient(circle closest-side, transparent 91%, black 92%, black 98%, transparent 99%);
+}
+.dial-track {
+	inset: 10%;
+	background: conic-gradient(from 12deg, #ff8793, #81071c 22%, transparent 22% 25%, #fc2243 25% 47%, transparent 47% 50%,
+		#ff94a5 50%, #81071c 72%, transparent 72% 75%, #f2274a 75% 97%, transparent 97%);
+	mask: radial-gradient(circle closest-side, transparent 96%, black 97%, black 99%, transparent 100%);
+}
+.dial-orbit { inset: 5%; border: 1px solid #ff35465e; transform: rotate(38deg); }
+.dial-orbit::before, .dial-orbit::after {
+	content: ""; position: absolute; width: 3%; height: 3%; background: #ffe6e9; border-radius: 50%;
+	left: 48.5%; top: -1.5%; box-shadow: 0 0 4px 1px #ff3553, 0 0 14px 4px #ff1033;
+}
+.dial-orbit::after { top: 98.5%; }
+.dial-pulse { inset: 12%; border: 1px solid #ff233746; box-shadow: inset 0 0 24px #ff203f47; }
+.vault-lock {
+	position: absolute; display: grid; place-items: center; width: 65%; aspect-ratio: 1; border-radius: 50%;
+	border: 1px solid #ff667978; background: radial-gradient(ellipse at 50% 82%, #6c0c1d, #1e0208 60%, #430713);
+	box-shadow: 0 0 26px #ff113f47, inset 0 3px 4px #ff94ab66, inset 0 -10px 20px #ef062e38;
+}
+.vault-lock::before {
+	content: ""; position: absolute; inset: 4%; border-radius: 50%;
+	background: linear-gradient(155deg, #ffb5bb38 2%, transparent 50%); border-top: 1px solid #ffc2cd44;
+}
+.vault-lock svg { width: 49%; overflow: visible; filter: drop-shadow(0 6px 10px #170004cc); }
+.lock-shackle { transform-origin: 25px 50px; }
+.cipher-track { position: absolute; inset-block: 62px; width: 1px; background: #9f1930; z-index: -1; }
+.cipher-track span {
+	position: absolute; left: -1px; width: 3px; height: 12%; border-radius: 4px;
+	background: linear-gradient(transparent, #ff2448 72%,#fff); opacity: 0;
+}
+.cipher-track span::after {
+	content: ""; position: absolute; bottom: -2px; width: 7px; height: 7px; left: -2px;
+	background: white; border-radius: 50%; box-shadow: 0 0 12px 3px #ff4054;
+}
+.cipher-card {
+	position: absolute; width: min(94%, 268px); padding: .85em 1.25em; z-index: 1;
+	background: linear-gradient(120deg, #252328, #101014 80%); border: 1px solid #ffffff2e; border-radius: 15px;
+	box-shadow: 0 10px 24px #0009, inset 0 1px #ffffff09; font-size: clamp(14px, 4cqw, 16px);
+}
+.plain-link { top: 0; }
+.plain-link svg { color: #ff3e54; }
+.sealed-link { bottom: 0; border-color: #7fe2c464; }
+.sealed-link svg, .sealed-link code { color: #86e9c7; }
+.sealed-link code { display: block; font-size: .92em; height: 1.45em; overflow: hidden; }
+.sealed-link code span { display: block; white-space: nowrap; }
+
+@media (prefers-reduced-motion: no-preference) {
+	.dial-ticks { animation-name: dial-turn; animation-timing-function: linear; }
+	.dial-orbit { animation-name: dial-turn; animation-direction: reverse; animation-duration: 12s; animation-timing-function: linear; }
+	.dial-track { animation-name: dial-latch; }
+	.dial-pulse { animation-name: dial-ripple; }
+	.vault-lock { animation-name: lock-flash; }
+	.lock-shackle { animation-name: shackle; }
+	.plain-link { animation-name: read-link; }
+	.incoming { animation-name: flow-in; }
+	.outgoing { animation-name: flow-out; }
+	.sealed-link { animation-name: encrypted; }
+	.sealed-link code span { animation-name: scramble; animation-timing-function: steps(3); }
+
+	@keyframes dial-turn { to { rotate: 360deg; } }
+	@keyframes dial-latch {
+		0%, 26% { transform: rotate(0); }
+		40% { transform: rotate(198deg); }
+		44%, 76% { transform: rotate(180deg); }
+		100% { transform: rotate(360deg); }
+	}
+	@keyframes dial-ripple {
+		0%, 37%, 100% { opacity: 0; transform: scale(.7); }
+		41% { opacity: 1; }
+		62%, 97% { opacity: 0; transform: scale(1.85); }
+	}
+	@keyframes shackle {
+		0%, 27%, 100% { transform: translateY(-9px) rotate(-16deg); }
+		33%, 89% { transform: translateY(-10px); }
+		37% { transform: translateY(3px); }
+		40%, 82% { transform: none; }
+	}
+	@keyframes lock-flash {
+		0%, 100% { transform: scale(.96); }
+		36% { transform: scale(.9); }
+		41% { transform: scale(1.08); box-shadow: 0 0 60px 14px #ff123555, inset 0 0 28px #ff4e67; }
+		46%, 80% { transform: none; }
+	}
+	@keyframes read-link {
+		0%, 100% { transform: none; }
+		14% { border-color: #ff556680; box-shadow: 0 0 24px #ef173137; transform: translateY(-4px); }
+		26%, 77% { transform: translateY(3px); }
+	}
+	@keyframes flow-in {
+		0%, 10% { top: -10%; opacity: 0; }
+		15%, 29% { opacity: 1; }
+		34%, 100% { top: 35%; opacity: 0; }
+	}
+	@keyframes flow-out {
+		0%, 42% { top: 50%; opacity: 0; }
+		48%, 57% { opacity: 1; }
+		62%, 100% { top: 90%; opacity: 0; }
+	}
+	@keyframes encrypted {
+		0%, 49%, 100% { transform: translateY(-6%) scale(.98); opacity: .75; border-color: #ffffff2e; }
+		61% { transform: translateY(4%) scale(1.035); opacity: 1; box-shadow: 0 0 28px #6cfbc62b; }
+		66%, 87% { transform: none; opacity: 1; }
+	}
+	@keyframes scramble {
+		0%, 46% { transform: translateY(0); opacity: 0; }
+		50%, 60%, 70% { transform: translateY(-300%); }
+		51%, 90% { opacity: 1; }
+		55%, 65%, 75%, 100% { transform: none; }
+		96%, 100% { opacity: 0; }
+	}
+}

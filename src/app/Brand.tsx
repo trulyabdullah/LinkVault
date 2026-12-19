@@ -8,7 +8,7 @@ export function Brand() {
 const marks = new Map([
 	["GitHub", "github"], ["Google", "google"], ["YouTube", "youtube"],
 	["Instagram", "instagram"], ["Reddit", "reddit"], ["ChatGPT", "openai"],
-	["LinkedIn", "linkedin"],
+	["LinkedIn", "linkedin"], ["X (Twitter)", "x"], ["Amazon", "amazon"], ["Gemini", "googlegemini"],
 ]);
 
 export function SiteMark({ site, size = 18, fallback }: { site: string; size?: number; fallback?: string }) {

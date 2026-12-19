@@ -42,7 +42,9 @@ export function siteForLink(link: ParsedLink) {
 export function destinationFor(vault: Vault, link: ParsedLink) {
 	const known = link.platform !== "Unknown";
 	const site = siteForLink(link);
-	const rule = vault.rules.find((item) => item.site === site);
+	// Preserve a folder the user chose before we recognized this domain.
+	const hostRule = vault.rules.find(item => item.site === "host:" + link.host);
+	const rule = known && !hostRule ? vault.rules.find(item => item.site === site) : hostRule;
 	const folder = rule && vault.folders.find((item) => item.id === rule.folderId);
 	if (rule && !folder) throw new Error("Site rule points to a missing folder.");
 	return { site, folder, name: folder?.name ?? (known ? link.platform : "") };

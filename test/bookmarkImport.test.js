@@ -46,3 +46,20 @@ test("existing destinations take priority and Unsorted is reused case-insensitiv
 	assert.equal(next.bookmarks.at(-1).folderId, existing.folders.at(-1).id);
 	assert.ok(isVault(next));
 });
+
+test("imports group new platforms and keep previously chosen host folders", () => {
+	const vault = saveName(createVault(), "folders", "Shopping");
+	const legacy = { ...vault, rules: [{ site: "host:amazon.in", folderId: vault.folders[0].id }] };
+	const links = [
+		"x.com/a", "twitter.com/b", "amazon.com/c", "amazon.in/d", "amzn.to/e",
+		"gemini.google.com/app", "g.co/gemini/share/example", "docs.google.com",
+	].map(link => ({ url: "https://" + link, title: link }));
+	const batch = planImport(legacy, links);
+	assert.deepEqual(batch.destinations.map(d => [d.name, d.items.length]), [
+		["Shopping", 1], ["X (Twitter)", 2], ["Amazon", 2], ["Gemini", 2], ["Google", 1],
+	]);
+	assert.equal(batch.destinations[0].items[0].title, "amazon.in/d");
+	const saved = saveBookmark(batch.next, { url: "https://amazon.in/more" });
+	assert.equal(saved.bookmark.folderId, vault.folders[0].id);
+	assert.ok(isVault(saved.vault));
+});

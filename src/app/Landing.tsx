@@ -1,12 +1,12 @@
 import { SortingPreview } from "./SortingPreview";
+import { TagsPreview, SearchPreview, EncryptionPreview } from "./FeaturePreviews";
 import { useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, LockKeyhole, Menu, Play, Plus, Search, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Menu, Play, Plus, ShieldCheck, X } from "lucide-react";
 import { Brand, SiteMark } from "./Brand";
 import { PolicyLinks } from "./Policies";
-import { exampleVault } from "./examples";
 import "./landing.css";
 
-const platforms = ["YouTube", "GitHub", "Instagram", "Reddit", "ChatGPT", "LinkedIn"];
+const platforms = ["YouTube", "GitHub", "Instagram", "X (Twitter)", "Reddit", "ChatGPT", "Amazon", "LinkedIn", "Gemini"];
 const features = [
 	["Automatic folders", "Paste a link or import your browser bookmarks. LinkVault groups them by website and puts unfamiliar imports in Unsorted."],
 	["Tags and notes", "Keep related links together across folders. Add a note to remember why you saved each one."],
@@ -25,12 +25,6 @@ function StartLink() {
 
 function FeaturePreview() {
 	const [active, setActive] = useState(0);
-	const [sample] = useState(exampleVault);
-	const tag = sample.tags.find(item => item.name === "Design")!;
-	const examples = sample.bookmarks.filter(item => {
-		if (active === 1) return item.tagIds.includes(tag.id);
-		return item.title.includes("NASA");
-	});
 	return <section className="showcase section-block" id="features" aria-label="Features">
 		<div>
 			<div className="kicker">Features</div>
@@ -46,20 +40,7 @@ function FeaturePreview() {
 			</div>
 		</div>
 		<div className="preview-stage" id="feature-preview">
-			{active === 0 ? <SortingPreview /> : <div className="sample" key={active} aria-live="polite">
-				<div className="sample-field">
-					<Search size={17} />{active === 1 ? "#Design" : "NASA"}
-				</div>
-				<div className="sample-label">
-					{active === 1 ? "Tagged with Design" : "Search results"}
-					<small>{examples.length}</small>
-				</div>
-				{examples.map(item => <div key={item.id} className="sample-link">
-					<SiteMark site={item.platform} size={24} />
-					<div className="truncate">{item.title}<small>{item.notes || new URL(item.url).host}</small></div>
-					<Check size={16} />
-				</div>)}
-			</div>}
+			{active === 0 ? <SortingPreview /> : active === 1 ? <TagsPreview /> : <SearchPreview />}
 		</div>
 	</section>;
 }
@@ -105,13 +86,13 @@ export function Landing() {
 				<img className="sculpture" src="/links.webp" width="1402" height="1122" fetchPriority="high" alt="" />
 			</section>
 			<section className="platforms" aria-label="Sites with automatic folders">
-				{platforms.map(name => <div key={name} className={"platform " + name}>
-					<SiteMark site={name} size={29} />{name === "Reddit" ? "reddit" : name}
+				{platforms.map(name => <div key={name} className={"platform " + (name === "X (Twitter)" ? "twitter" : name)}>
+					<SiteMark site={name} size={29} />{name === "Reddit" ? "reddit" : name === "X (Twitter)" ? "Twitter" : name}
 				</div>)}
 			</section>
 			<FeaturePreview />
 			<section className="security section-block" id="security">
-				<div className="lock-art" aria-hidden="true"><LockKeyhole size={52} strokeWidth={1.25}/></div>
+				<EncryptionPreview />
 				<div>
 					<div className="kicker">Security</div>
 					<h2>Only you hold<br />the key<span>.</span></h2>

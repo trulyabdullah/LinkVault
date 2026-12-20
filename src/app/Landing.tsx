@@ -1,7 +1,9 @@
+import { useScrollStory } from "./useScrollStory";
+import { LinkStack } from "./LinkStack";
 import { SortingPreview } from "./SortingPreview";
 import { TagsPreview, SearchPreview, ImportPreview, EncryptionPreview } from "./FeaturePreviews";
 import { useState } from "react";
-import { ArrowRight, ArrowUpRight, Menu, Play, Plus, ShieldCheck, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Menu, Play, Plus, LockKeyhole, X } from "lucide-react";
 import { Brand, SiteMark } from "./Brand";
 import { PolicyLinks } from "./Policies";
 import "./landing.css";
@@ -40,32 +42,39 @@ function StartLink() {
 	return <a className="cta solid" href="#signup">Get started <ArrowRight size={19} /></a>;
 }
 
-function FeaturePreview() {
-	const [active, setActive] = useState(0);
+function FeaturePreview({ active, select }: { active: number; select: (index: number) => void }) {
 	const { Preview } = features[active]!;
-	return <section className="showcase section-block" id="features" aria-label="Features">
-		<div>
-			<div className="kicker">Features</div>
-			<h2>See how<br />it works<span>.</span></h2>
-			<div className="feature-options">
-				{features.map(({ title, description }, index) =>
-					<div key={title}>
-						<button onClick={() => setActive(index)} aria-pressed={index === active} aria-controls="feature-preview">
-							<small>0{index + 1}</small>{title}<ArrowUpRight size={20} />
-						</button>
-						{index === active && <p>{description}</p>}
-					</div>)}
+	return <section id="features" aria-label="Features">
+		<div className="showcase section-block">
+			<div>
+				<div className="kicker">01 / Features</div>
+				<h2>From saved<br />to found<span>.</span></h2>
+				<div className="feature-options">
+					{features.map(({ title, description }, index) =>
+						<div key={title}>
+							<button onClick={() => select(index)} aria-pressed={index === active} aria-controls="feature-preview">
+								<small>0{index + 1}</small>{title}<ArrowUpRight size={20} />
+							</button>
+							{index === active && <p>{description}</p>}
+						</div>)}
+				</div>
 			</div>
-		</div>
-		<div className="preview-stage" id="feature-preview">
-			<Preview />
+			<div className="preview-stage" id="feature-preview">
+				<span className="frame-label" aria-hidden="true">LV — 0{active + 1} / 04</span>
+				<Preview />
+				<div className="frame-meter" aria-hidden="true">
+					{features.map(({ title }, index) => <i key={title} className={index === active ? "now" : ""} />)}
+				</div>
+			</div>
 		</div>
 	</section>;
 }
 
 export function Landing() {
 	const [menuOpen, setMenuOpen] = useState(false);
-	return <div className="landing" id="home">
+	const [active, setActive] = useState(0);
+	const page = useScrollStory(features.length, setActive);
+	return <div ref={page} className="landing" id="home">
 		<header className="mast" onKeyDown={event => {
 			if (event.key === "Escape" && menuOpen) {
 				setMenuOpen(false);
@@ -91,28 +100,41 @@ export function Landing() {
 			</nav>
 		</header>
 		<main>
-			<section className="hero">
-				<div className="hero-copy">
-					<div className="eyebrow"><ShieldCheck size={17} /> End-to-end encrypted</div>
-					<h1>Where did I<br />save that link<span>?</span></h1>
-					<p>Bookmarks in one browser, posts in another app, links buried in chats. LinkVault sorts them by website in one searchable library.</p>
-					<div className="hero-actions">
-						<StartLink />
-						<a className="cta outline" href="#demo"><Play size={16} /> Try demo</a>
+			<section className="opening">
+				<div className="hero">
+					<div className="hero-field" aria-hidden="true" />
+					<div className="hero-copy">
+						<div className="eyebrow"><LockKeyhole size={15} /> End-to-end encrypted bookmarks</div>
+						<h1>Where did I<br />save that link<span>?</span></h1>
+						<p>Tabs, posts, videos, threads. Save them in one private library that sorts your links by website.</p>
+						<div className="hero-actions">
+							<StartLink />
+							<a className="cta outline" href="#demo"><Play size={15} fill="currentColor" /> Try demo</a>
+						</div>
 					</div>
+					<div className="stack-stage">
+						<LinkStack interactive />
+					</div>
+					<div className="unpacked" aria-hidden="true">
+						<h2>One place for every link<span>.</span></h2>
+						<span>Sorted by website</span>
+					</div>
+					<a className="scroll-hint" href="#features"><ArrowDown size={16} /> Explore features</a>
 				</div>
-				<img className="sculpture" src="/links.webp" width="1402" height="1122" fetchPriority="high" alt="" />
 			</section>
 			<section className="platforms" aria-label="Sites with automatic folders">
 				{platforms.map(name => <div key={name} className={"platform " + (name === "X (Twitter)" ? "twitter" : name)}>
 					<SiteMark site={name} size={29} />{name === "Reddit" ? "reddit" : name === "X (Twitter)" ? "Twitter" : name}
 				</div>)}
 			</section>
-			<FeaturePreview />
+			<FeaturePreview active={active} select={setActive} />
 			<section className="security section-block" id="security">
+				<div className="security-film" aria-hidden="true">
+					{Array.from({ length: 30 }, (_, i) => <i key={i}/>)}
+				</div>
 				<EncryptionPreview />
 				<div>
-					<div className="kicker">Security</div>
+					<div className="kicker">02 / Security</div>
 					<h2>Only you hold<br />the key<span>.</span></h2>
 					<p>Your links, tags and notes are encrypted on your device. If you turn on sync, LinkVault sends an encrypted copy to the cloud. Your passphrase stays with you.</p>
 					<a href="/privacy">Read our privacy policy <ArrowUpRight size={16} /></a>
@@ -120,8 +142,8 @@ export function Landing() {
 			</section>
 			<section className="faq section-block" id="faq">
 				<div>
-					<div className="kicker">FAQ</div>
-					<h2>Questions<span>?</span></h2>
+					<div className="kicker">03 / FAQ</div>
+					<h2>Good to know<span>.</span></h2>
 				</div>
 				<div>
 					{questions.map(([question, answer]) =>
@@ -132,7 +154,8 @@ export function Landing() {
 				</div>
 			</section>
 			<div className="closing">
-				<h2>One place for every link<span>.</span></h2>
+				<h2>Give your links<br />a home.</h2>
+				<div className="closing-mark" aria-hidden="true" />
 				<StartLink />
 			</div>
 		</main>

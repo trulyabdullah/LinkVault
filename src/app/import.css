@@ -3,14 +3,14 @@
 .import-body p strong { color: var(--ink); }
 .import-source {
 	display: flex; text-align: left; justify-content: start; gap: 14px;
-	background: #1c1c20; padding: 18px 16px; border-radius: 12px; border: 1px dashed #4d4d54;
+	background: var(--field); padding: 18px 16px; border-radius: 12px; border: 1px dashed #a3a5b2;
 	font-weight: 650;
 }
-.import-source:hover { border-color: var(--accent); background: #26171d; }
+.import-source:hover { border-color: var(--accent); background: var(--tint); }
 .import-source small { display: block; }
 .import-source svg:first-child, .direct-import svg { color: var(--accent); }
 .import-source svg:last-child { margin-left: auto; }
-.import-body summary { cursor: pointer; color: #dedee3; font-weight: 550; }
+.import-body summary { cursor: pointer; color: var(--ink); font-weight: 550; }
 .import-body summary:hover { color: var(--accent); }
 .import-body details p, .import-body ol { color: var(--soft); margin-block: 10px 0; font-size: 13px; }
 .direct-import { padding-top: 15px; border-top: 1px solid var(--line); }

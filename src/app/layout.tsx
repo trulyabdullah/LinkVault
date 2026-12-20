@@ -3,7 +3,7 @@ import "@fontsource-variable/dm-sans";
 import "./globals.css";
 import "./privacy.css";
 
-export const viewport: Viewport = { colorScheme: "dark", themeColor: "#000000" };
+export const viewport: Viewport = { colorScheme: "light", themeColor: "#f5f6f8" };
 
 export const metadata: Metadata = {
 	title: "Can’t find a saved link? | LinkVault Bookmark Manager",

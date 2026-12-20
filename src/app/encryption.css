@@ -1,14 +1,14 @@
 .security .preview-scene { height: clamp(275px, 66cqw, 360px); }
 .encryption-demo {
 	position: relative; isolation: isolate; width: min(94%, 390px); padding: 1.65em 0;
-	background: linear-gradient(145deg, #1b191c, #0e0d10 70%);
+	background: linear-gradient(145deg, #303137, #14151a 70%);
 	border: 1px solid #ffffff21; border-radius: 22px;
 	box-shadow: inset 0 1px #ffffff08, 0 18px 64px #0008;
 	font-size: clamp(14px, 3.65cqw, 18px);
 }
 .encryption-demo::before {
 	content: ""; position: absolute; inset: -30% -25%; z-index: -1; pointer-events: none;
-	background: radial-gradient(ellipse closest-side, #ed133719, transparent);
+	background: radial-gradient(ellipse closest-side, #ff76470d, transparent);
 }
 .cipher-card { width: 14em; margin: auto; gap: 1em; }
 .cipher-card > svg { width: 1.5em; height: 1.5em; }
@@ -20,12 +20,12 @@
 	width: 88%; margin: 1em auto;
 }
 .encryption-seal::before, .encryption-seal::after {
-	content: ""; height: 1px; flex: 1; background: linear-gradient(to right, transparent, #ff3c5570);
+	content: ""; height: 1px; flex: 1; background: linear-gradient(to right, transparent, #ff6f3870);
 }
 .encryption-seal::after { transform: scaleX(-1); }
 .encryption-seal svg {
-	width: 2.5em; height: 2.5em; padding: .55em; color: #ff6376;
-	border-radius: 32%; border: 1px solid #ff526843; background: #2b1118;
+	width: 2.5em; height: 2.5em; padding: .55em; color: var(--signal);
+	border-radius: 32%; border: 1px solid #ff542743; background: #48251c;
 }
 .lock-shackle { transform-origin: 7px 11px; }
 .sealed-link code {
@@ -33,7 +33,7 @@
 	color: #eee9ed; white-space: pre; letter-spacing: 0;
 }
 .sealed-link code::before {
-	content: "•• •• •• •• •• •• ••"; position: absolute; inset: 0; color: #77747c; opacity: 0;
+	content: "•• •• •• •• •• •• ••"; position: absolute; inset: 0; color: #a3a5b2; opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -47,10 +47,10 @@
 		28%, 86% { transform: none; }
 	}
 	@keyframes seal-light {
-		0%, 21%, 100% { color: #ccc8d0; background: #1d1c20; border-color: #ffffff19; }
+		0%, 21%, 100% { color: #ccc8d0; background: #27282d; border-color: #ffffff19; }
 		28% { transform: scale(.93); }
-		31%, 85% { color: #ff6376; background: #2b1118; border-color: #ff526843; }
-		34% { transform: scale(1); box-shadow: 0 0 24px #fd153844; }
+		31%, 85% { color: var(--signal); background: #48251c; border-color: #ff542743; }
+		34% { transform: scale(1); box-shadow: 0 0 24px #ff612e44; }
 		49%, 85% { box-shadow: none; }
 	}
 	@keyframes reveal-code {

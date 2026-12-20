@@ -49,11 +49,47 @@ const title = "Private practice bookmark";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const field = (page, name) => page.getByLabel(name, { exact: true });
 const notes = page => page.getByRole("textbox", { name: "Notes" });
-const screenshot = async (page, name) => {
+const screenshot = async (page, name, fullPage = true) => {
 	if (process.env.VAULT_SCREENSHOTS) {
-		await page.screenshot({ path: resolve(process.env.VAULT_SCREENSHOTS, name + ".png"), fullPage: true });
+		await page.screenshot({ path: resolve(process.env.VAULT_SCREENSHOTS, name + ".png"), fullPage, animations: "disabled" });
 	}
 };
+
+async function checkScrollStory(browser) {
+	const page = await browser.newPage();
+	try {
+		await page.goto(origin);
+		await page.waitForSelector(".opening[style]");
+		await page.evaluate(() => document.fonts.ready);
+		for (const size of [{ width: 320, height: 640 }, { width: 375, height: 667 }, { width: 390, height: 844 },
+			{ width: 768, height: 1024 }, { width: 1366, height: 768 }]) {
+			await page.setViewportSize(size);
+			const opening = page.locator(".opening");
+			assert.ok(await page.locator(".stack-switch").evaluate(el => el.getBoundingClientRect().bottom <= innerHeight),
+				"Folder controls must fit at " + size.width);
+			await screenshot(page, "opening-" + size.width, false);
+			await opening.evaluate(el => scrollTo(0, el.offsetHeight - innerHeight));
+			await page.locator(".hero-copy[inert]").waitFor();
+			assert.equal(await page.locator(".unpacked").evaluate(el => getComputedStyle(el).opacity), "1");
+			await screenshot(page, "unpacked-" + size.width, false);
+			await page.evaluate(() => scrollTo(0, 0));
+			await page.getByRole("link", { name: "Try demo" }).waitFor();
+		}
+		await page.getByRole("link", { name: "Features", exact: true }).click();
+		await page.locator("#feature-preview .sort-hub").waitFor();
+		await screenshot(page, "folders", false);
+		for (const [index, name] of ["Automatic folders", "Tags and notes", "Quick search", "Import bookmarks"].entries()) {
+			await page.locator("#features").evaluate((el, step) => {
+				scrollTo(0, el.offsetTop + (el.offsetHeight - innerHeight) * (step + .5) / 4);
+			}, index);
+			await page.getByRole("button", { name: new RegExp(name), pressed: true }).waitFor();
+		}
+		await page.getByRole("link", { name: "Security" }).click();
+		await screenshot(page, "encryption", false);
+	} finally {
+		await page.close();
+	}
+}
 
 async function unlock(page, input = phrase) {
 	await page.getByRole("heading", { name: "Unlock your vault" }).waitFor();
@@ -354,6 +390,7 @@ async function checkSecurity(browser) {
 let browser;
 try {
 	browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
+	await checkScrollStory(browser);
 	await checkImports(browser, origin);
 	await checkPrivacy(browser, origin);
 	if (process.env.LINKVAULT_TEST_AUTH === "1") {
@@ -372,7 +409,31 @@ try {
 	await page.goto(origin);
 	await page.getByRole("link", { name: "Try demo" }).waitFor();
 	await page.evaluate(() => document.fonts.ready);
+	await page.emulateMedia({ reducedMotion: "reduce" });
 	await screenshot(page, "landing");
+	const samples = page.getByRole("group", { name: "Sample bookmarks" });
+	await samples.getByRole("button", { name: "Next example" }).click();
+	await samples.getByText("NASA live streams").waitFor();
+	await samples.getByRole("button", { name: "Previous example" }).click();
+	await samples.getByText("Weekend hiking trails").waitFor();
+	for (const width of [320, 390, 820]) {
+		await page.setViewportSize({ width, height: 844 });
+		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+		await screenshot(page, "landing-" + width);
+	}
+	await page.setViewportSize({ width: 390, height: 844 });
+	const menu = button(page, "Navigation menu");
+	await menu.click();
+	await page.getByRole("link", { name: "Features" }).waitFor();
+	await menu.press("Escape");
+	assert.equal(await menu.getAttribute("aria-expanded"), "false");
+	await menu.click();
+	await page.getByRole("link", { name: "Security" }).click();
+	assert.equal(await menu.getAttribute("aria-expanded"), "false");
+	await page.setViewportSize({ width: 1366, height: 840 });
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.getByRole("link", { name: "Features", exact: true }).click();
+	await page.locator("#feature-preview .sort-hub").waitFor();
 	for (const mark of ["x", "amazon", "googlegemini"]) {
 		const logo = page.locator(`.platforms use[href="/brands.svg#${mark}"]`);
 		assert.ok(await logo.evaluate(el => el.getBBox().width > 0), mark);
@@ -408,6 +469,7 @@ try {
 	assert.equal(await feature.locator(".search-match:visible").count(), 1);
 	await feature.getByText("NASA live streams").waitFor();
 	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.evaluate(() => scrollTo(0, 0));
 	await page.getByRole("link", { name: "Try demo" }).click();
 	await button(page, "Exit demo").waitFor();
 	assert.equal(await page.locator("article").count(), 7);

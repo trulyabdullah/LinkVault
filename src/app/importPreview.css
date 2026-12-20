@@ -30,13 +30,13 @@
 	flex: none; margin-left: auto; gap: .4em; color: #d0cdd5; font-size: .81em; font-weight: 500;
 	background: #ffffff09; border-radius: 7px; padding: .45em .65em;
 }
-.import-entry small svg { color: #ff7083; }
+.import-entry small svg { color: var(--signal); }
 .import-result { margin-inline: 1.05em; height: 3.9em; }
 .import-result span {
 	height: 3.1em; font-size: .9em; font-weight: 600; justify-content: center;
-	border-radius: 10px; color: #84e6c3; background: #112c25;
+	border-radius: 10px; color: #84e6c3; background: #232327;
 }
-.import-result span:first-child { opacity: 0; color: #fff; background: #df1630; }
+.import-result span:first-child { opacity: 0; color: var(--ink); background: var(--signal); }
 .import-result span + span { margin-top: -3.1em; }
 .extension-popup, .import-pointer { display: none; }
 @container (max-width: 335px) {
@@ -54,13 +54,13 @@
 	.extension-popup {
 		display: grid; gap: .95em; position: absolute; top: 3.1em; right: .65em;
 		width: min(94%, 19em); border-radius: 14px; padding: 1em;
-		background: linear-gradient(150deg,#302e34,#19181d); border: 1px solid #ffffff2b;
+		background: linear-gradient(150deg,#303136,#151518); border: 1px solid #ffffff2b;
 		box-shadow: 0 15px 35px #000b; transform-origin: 93% 0; animation-name: extension-open;
 	}
 	.extension-popup strong { font-weight: 640; font-size: .96em; }
 	.extension-popup span {
 		font-size: .83em; font-weight: 600; border-radius: 8px;
-		padding: .85em .45em; justify-content: center; background: #e41534;
+		padding: .85em .45em; justify-content: center; background: var(--signal); color: var(--ink);
 	}
 	.import-pointer {
 		display: block; position: absolute; stroke: #18161c; filter: drop-shadow(0 2px 4px #0009);
@@ -80,7 +80,7 @@
 		40%, 92% { opacity: 0; }
 	}
 	@keyframes select-extension {
-		10%, 31% { color: #ff6a80; background: #ff284629; box-shadow: 0 0 0 3px #ff284611; }
+		10%, 31% { color: var(--signal); background: #ff622d29; box-shadow: 0 0 0 3px #ff622d11; }
 		0%, 5%, 39%, 100% { color: #d7d6dc; background: #ffffff0a; box-shadow: none; }
 	}
 	@keyframes extension-open {

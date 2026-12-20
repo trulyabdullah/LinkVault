@@ -5,11 +5,11 @@
 }
 .showcase .preview-scene::before {
 	content: ""; position: absolute; inset: -12%; z-index: -1;
-	background: radial-gradient(ellipse closest-side, #ed15382b, transparent);
+	background: radial-gradient(ellipse closest-side, #ff734717, transparent);
 }
 .example-panel {
 	position: relative; width: min(94%, 404px); font-size: clamp(13px, 3.5cqw, 16px);
-	border-radius: 20px; background: linear-gradient(120deg, #242226, #151418 65%);
+	border-radius: 20px; background: linear-gradient(120deg, #303036, #151519 65%);
 	border: 1px solid #ffffff30; box-shadow: 0 26px 60px #000c, inset 0 1px #ffffff10;
 }
 .example-row, .preview-label, .preview-tags, .preview-tags span, .saved-note, .query-bar, .cipher-card {
@@ -27,26 +27,26 @@
 }
 .mountain-view, .hiking-banner::before {
 	content: ""; position: absolute; inset: 0; z-index: -2;
-	background: url(/covers/mountains.svg) center 59% / cover; filter: saturate(.65);
+	background: url(/covers/lake.webp) center 59% / cover; filter: saturate(.65);
 }
 .hiking-banner::before { z-index: -1; background: linear-gradient(0deg, #121215 2%, #111116ba 33%, transparent 78%); }
 .hiking-banner .site-mark { color: #ff6b39; background: #fff; border-radius: 50%; }
 .hiking-banner small { color: #dedde4; }
 .flag-bookmark {
 	position: absolute; right: 1em; top: .9em; width: 2.2em; height: 2.2em; display: grid; place-items: center;
-	background: #16151ad9; border: 1px solid #fff4; color: #ff4860; border-radius: 50%;
+	background: #16151ad9; border: 1px solid #fff4; color: var(--signal); border-radius: 50%;
 }
 .flag-bookmark svg { width: 1.2em; fill: currentColor; }
 .tag-editor { padding: 1.05em 1.15em 1.55em; }
 .preview-label { gap: .5em; margin-bottom: .48em; font-size: .85em; font-weight: 540; color: #cdcad3; }
-.preview-label svg { color: #ff6476; }
+.preview-label svg { color: var(--signal); }
 .preview-tags { gap: .55em; font-size: .86em; margin-bottom: 1.15em; position: relative; }
 .preview-tags span, .tag-add {
 	height: 2.2em; justify-content: center; border-radius: 7px; border: 1px solid #ffffff12;
 }
 .preview-tags span { width: 6em; font-weight: 550; background: #481f2a; color: #ffa8b6; gap: .45em; }
 .preview-tags span::before { content: ""; width: .46em; height: .46em; border-radius: 50%; background: currentColor; }
-.preview-tags span + span { width: 7.2em; background: #133832; color: #95e8d0; }
+.preview-tags span + span { width: 7.2em; background: #28292e; color: #95e8d0; }
 .tag-add {
 	display: grid; place-items: center; width: 2.2em; position: absolute; left: 0;
 	transform: translateX(14.3em); color: #cccbd2; border: 1px dashed #ffffff40;
@@ -54,10 +54,10 @@
 .demo-pointer { position: absolute; left: 1.1em; top: 50%; pointer-events: none; opacity: 0; z-index: 1; }
 .demo-pointer svg { display: block; color: #17161b; filter: drop-shadow(0 2px 3px #000a); }
 .demo-pointer::before {
-	content: ""; position: absolute; inset: -90% 20% 20% -90%; border: 2px solid #ff5269; border-radius: 50%; opacity: 0;
+	content: ""; position: absolute; inset: -90% 20% 20% -90%; border: 2px solid var(--signal); border-radius: 50%; opacity: 0;
 }
 .note-field {
-	background: #0d0c10; border: 1px solid #ffffff1c; border-radius: 9px; padding: 1.15em .85em;
+	background: #111114; border: 1px solid #ffffff1c; border-radius: 9px; padding: 1.15em .85em;
 	font: clamp(10px, 3.65cqw, 14px)/1.45 ui-monospace, Consolas, monospace;
 }
 .note-field span, .query-bar span { display: block; overflow: hidden; white-space: nowrap; }
@@ -67,13 +67,13 @@
 	background: linear-gradient(145deg,#262629,#111114); box-shadow: 0 10px 22px #000b, inset 0 1px #ffffff12;
 	border: 1px solid #ffffff21; font-weight: 580; font-size: .87em;
 }
-.saved-note svg { border-radius: 50%; background: #79e4b9; color: #0b3224; padding: 3px; width: 1.45em; height: 1.45em; }
+.saved-note svg { border-radius: 50%; background: #79e4b9; color: #21140f; padding: 3px; width: 1.45em; height: 1.45em; }
 
 /* Quick search */
 .search-preview { --row: clamp(56px, 15cqw, 80px); padding: .65em; }
 .query-bar {
-	background: #0c0b10; border: 1px solid #ff4c6499; border-radius: 12px; gap: .75em;
-	padding-inline: .95em; height: 3.5em; box-shadow: 0 0 0 3px #ff304713; margin-bottom: .6em;
+	background: #111114; border: 1px solid #ff542799; border-radius: 12px; gap: .75em;
+	padding-inline: .95em; height: 3.5em; box-shadow: 0 0 0 3px #ff542713; margin-bottom: .6em;
 }
 .query-bar svg { color: var(--accent); }
 .query-bar small { margin-left: auto; font-size: .78em; color: #b4afb9; }
@@ -90,7 +90,7 @@
 .example-space .example-row > div:last-child { position: relative; isolation: isolate; }
 .example-space .example-row > div:last-child::before {
 	content: ""; position: absolute; z-index: -1; top: .03em; left: -.1em;
-	width: 2.72em; height: 1.36em; border-radius: 4px; background: #e619394a; transform-origin: left;
+	width: 2.72em; height: 1.36em; border-radius: 4px; background: #ff542740; transform-origin: left;
 }
 .search-cover {
 	position: relative; height: calc(2 * var(--row)); overflow: hidden; isolation: isolate; border-radius: 11px;
@@ -177,11 +177,11 @@
 	}
 	@keyframes focus-note {
 		0%, 38%, 70%, 100% { border-color: #ffffff1c; box-shadow: 0 0 0 transparent; }
-		42%, 66% { border-color: #fe5369; box-shadow: 0 0 0 3px #ff304721; }
+		42%, 66% { border-color: var(--signal); box-shadow: 0 0 0 3px #ff542721; }
 	}
 	@keyframes write-note {
 		0%, 42% { width: 0; animation-timing-function: steps(30); }
-		42%, 66% { box-shadow: 2px 0 #ff5269; }
+		42%, 66% { box-shadow: 2px 0 var(--signal); }
 		65%, 87% { width: 30ch; opacity: 1; }
 		69%, 87% { box-shadow: 2px 0 transparent; }
 		92% { opacity: 0; width: 30ch; }
@@ -190,7 +190,7 @@
 	@keyframes flag-saved {
 		0%, 65%, 97%, 100% { fill: transparent; color: white; }
 		69% { transform: scale(1.35); }
-		73%, 90% { fill: currentColor; color: #ff4860; transform: none; }
+		73%, 90% { fill: currentColor; color: var(--signal); transform: none; }
 	}
 	@keyframes saved {
 		0%, 66%, 97%, 100% { transform: translateY(12px) scale(.8); opacity: 0; }
@@ -213,11 +213,11 @@
 	.shooting-star { animation-name: meteor; }
 	@keyframes focus-search {
 		0%, 7%, 95%, 100% { border-color: #ffffff20; box-shadow: none; }
-		14%, 72% { border-color: #ff5974; box-shadow: 0 0 0 3px #ff304726, 0 0 28px #ed25412b; }
+		14%, 72% { border-color: var(--signal); box-shadow: 0 0 0 3px #ff542726, 0 0 28px #ff54272b; }
 	}
 	@keyframes type-query {
 		0%, 11% { width: 0; animation-timing-function: steps(4); }
-		11%, 35% { box-shadow: 2px 0 #ff5269; }
+		11%, 35% { box-shadow: 2px 0 var(--signal); }
 		32%, 80% { width: 4ch; animation-timing-function: steps(4); }
 		39%, 100% { box-shadow: 2px 0 transparent; }
 		91%, 100% { width: 0; }

@@ -1,3 +1,4 @@
+import { LinkStack } from "./LinkStack";
 import { Brand } from "./Brand";
 import { PolicyLinks } from "./Policies";
 import { useState, type FormEvent } from "react";
@@ -100,9 +101,9 @@ export function VaultAccess({
 	return <main className="access">
 		<section className="access-art" aria-label="LinkVault">
 			<Brand />
-			<div className="vault-illustration" aria-hidden />
+			<LinkStack />
 			<div className="art-caption">
-				<h2>Your links, locked away<span>.</span></h2>
+				<h2>Your links, kept private<span>.</span></h2>
 				<p>Your passphrase stays on this device, even when you sync.</p>
 			</div>
 		</section>

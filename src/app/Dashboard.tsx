@@ -344,6 +344,7 @@ export function Dashboard({ vault, local, onChange, onExit }: DashboardProps) {
 							{saveError}
 						</p>
 					)}
+					<div className="library-context">{demo ? "Demo library" : local?.cloud ? "Cloud vault" : "Local vault"}</div>
 					<div className="heading">
 						<h1>
 							{heading}

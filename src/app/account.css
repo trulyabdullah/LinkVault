@@ -6,9 +6,9 @@
 	padding-bottom: 18px;
 }
 .account-panel p { color: var(--soft); font-size: 13px; line-height: 1.5; }
-.account-panel p.error { color: #ff7185; }
-.account-panel > .secondary { min-height: 47px; color: #111; background: #eee; gap: 12px; }
-.account-panel > .secondary:hover { background: #fff; }
+.account-panel p.error { color: var(--danger); }
+.account-panel > .secondary { min-height: 47px; color: var(--ink); background: var(--panel); gap: 12px; }
+.account-panel > .secondary:hover { background: var(--hover); }
 .local-divider {
 	display: flex;
 	align-items: center;
@@ -35,7 +35,7 @@
 .account-row > svg, .account-row button { color: var(--accent); }
 .account-row button { margin-left: auto; flex: none; font-size: 13px; font-weight: 650; }
 .account-row button:hover { text-decoration: underline; }
-.account-delete-link { color: #ff7986; margin: 18px auto 0; font-size: 13px; min-height: 32px; }
+.account-delete-link { color: var(--danger); margin: 18px auto 0; font-size: 13px; min-height: 32px; }
 .account-delete-link:hover { text-decoration: underline; }
 .access-inner:has(.account-panel) .access-description { margin-bottom: 18px; }
 .access-inner:has(.account-panel) .access-demo { margin-top: 18px; padding-top: 12px; }

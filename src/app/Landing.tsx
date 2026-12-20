@@ -1,5 +1,5 @@
 import { SortingPreview } from "./SortingPreview";
-import { TagsPreview, SearchPreview, EncryptionPreview } from "./FeaturePreviews";
+import { TagsPreview, SearchPreview, ImportPreview, EncryptionPreview } from "./FeaturePreviews";
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight, Menu, Play, Plus, ShieldCheck, X } from "lucide-react";
 import { Brand, SiteMark } from "./Brand";
@@ -8,9 +8,26 @@ import "./landing.css";
 
 const platforms = ["YouTube", "GitHub", "Instagram", "X (Twitter)", "Reddit", "ChatGPT", "Amazon", "LinkedIn", "Gemini"];
 const features = [
-	["Automatic folders", "Paste a link or import your browser bookmarks. LinkVault groups them by website and puts unfamiliar imports in Unsorted."],
-	["Tags and notes", "Keep related links together across folders. Add a note to remember why you saved each one."],
-	["Quick search", "Find a bookmark by title, site, note or tag. Search runs right on your device."],
+	{
+		title: "Automatic folders",
+		description: "Paste a link or import your browser bookmarks. LinkVault groups them by website and puts unfamiliar imports in Unsorted.",
+		Preview: SortingPreview,
+	},
+	{
+		title: "Tags and notes",
+		description: "Keep related links together across folders. Add a note to remember why you saved each one.",
+		Preview: TagsPreview,
+	},
+	{
+		title: "Quick search",
+		description: "Find a bookmark by title, site, note or tag. Search runs right on your device.",
+		Preview: SearchPreview,
+	},
+	{
+		title: "Import bookmarks",
+		description: "Import directly from Chrome or Edge on desktop with the LinkVault extension, or choose a bookmarks HTML file. Review your links before saving.",
+		Preview: ImportPreview,
+	},
 ];
 const questions = [
 	["Can I use LinkVault without an account?", "Yes. Create a vault with a passphrase and keep it in this browser. Export an encrypted backup before clearing your site data or switching devices."],
@@ -25,12 +42,13 @@ function StartLink() {
 
 function FeaturePreview() {
 	const [active, setActive] = useState(0);
+	const { Preview } = features[active]!;
 	return <section className="showcase section-block" id="features" aria-label="Features">
 		<div>
 			<div className="kicker">Features</div>
 			<h2>See how<br />it works<span>.</span></h2>
 			<div className="feature-options">
-				{features.map(([title, description], index) =>
+				{features.map(({ title, description }, index) =>
 					<div key={title}>
 						<button onClick={() => setActive(index)} aria-pressed={index === active} aria-controls="feature-preview">
 							<small>0{index + 1}</small>{title}<ArrowUpRight size={20} />
@@ -40,7 +58,7 @@ function FeaturePreview() {
 			</div>
 		</div>
 		<div className="preview-stage" id="feature-preview">
-			{active === 0 ? <SortingPreview /> : active === 1 ? <TagsPreview /> : <SearchPreview />}
+			<Preview />
 		</div>
 	</section>;
 }

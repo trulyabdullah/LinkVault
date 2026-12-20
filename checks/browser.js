@@ -392,11 +392,19 @@ try {
 	await checkLoop(feature, ".note-field span");
 	await page.getByRole("button", { name: /Quick search/ }).click();
 	await checkLoop(feature, ".query-bar span");
+	const imports = page.getByRole("button", { name: /Import bookmarks/ });
+	await imports.click();
+	assert.equal(await imports.getAttribute("aria-pressed"), "true");
+	await page.getByText(/Import directly from Chrome or Edge/).waitFor();
+	await checkLoop(feature, ".extension-popup");
+	assert.equal(await feature.locator(".import-entry").count(), 3);
 	await checkLoop(page.locator("#security .animated-preview"), ".lock-shackle");
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	for (const scene of await page.locator(".preview-scene").all()) {
 		assert.equal(await scene.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
 	}
+	await feature.getByText("3 bookmarks imported").waitFor();
+	await page.getByRole("button", { name: /Quick search/ }).click();
 	assert.equal(await feature.locator(".search-match:visible").count(), 1);
 	await feature.getByText("NASA live streams").waitFor();
 	await page.emulateMedia({ reducedMotion: "no-preference" });

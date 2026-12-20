@@ -1,10 +1,11 @@
-import { Bookmark, Check, Cloud, MousePointer2, Plus, Search, StickyNote, Tag } from "lucide-react";
+import { ArrowRight, Bookmark, Check, Cloud, Folder, MousePointer2, Plus, Puzzle, Search, StickyNote, Tag } from "lucide-react";
 import { AnimatedPreview } from "./AnimatedPreview";
 import { SiteMark } from "./Brand";
 import { exampleVault } from "./examples";
 import "./encryption.css";
+import "./importPreview.css";
 
-const searchItems = exampleVault().bookmarks.filter(({ id }) =>
+const sampleLinks = exampleVault().bookmarks.filter(({ id }) =>
 	["example-react", "example-mountains", "example-space"].includes(id));
 
 export function TagsPreview() {
@@ -38,7 +39,7 @@ export function SearchPreview() {
 		<div className="example-panel search-preview">
 			<div className="query-bar"><Search size={20} /><span>NASA</span><small>1 result</small></div>
 			<div className="search-results">
-				{searchItems.map(item => <div key={item.id} className={"search-match " + item.id}>
+				{sampleLinks.map(item => <div key={item.id} className={"search-match " + item.id}>
 					<div className="example-row">
 						<div className="result-thumb"><SiteMark site={item.platform} size={19} /></div>
 						<div>{item.title}<small>{new URL(item.url).hostname.replace(/^www\./, "")}</small></div>
@@ -53,48 +54,56 @@ export function SearchPreview() {
 	</AnimatedPreview>;
 }
 
-function VaultDial() {
-	return <div className="vault-dial">
-		<div className="dial-pulse" />
-		<div className="dial-track" /><div className="dial-ticks" />
-		<div className="dial-orbit" />
-		<div className="vault-lock">
-			<svg viewBox="0 0 100 120" fill="none">
-				<defs>
-					<linearGradient id="clasp" x2="1" y2="0">
-						<stop stopColor="#e64454"/><stop offset=".22" stopColor="white"/>
-						<stop offset=".7" stopColor="#ffa8a8"/><stop offset=".9" stopColor="#fff"/><stop offset="1" stopColor="#ac1226"/>
-					</linearGradient>
-					<linearGradient id="padlock" x2=".38" y2="1">
-						<stop stopColor="#ff7385"/><stop offset=".38" stopColor="#fa1937"/>
-						<stop offset=".85" stopColor="#9c051a"/><stop offset="1" stopColor="#d3132e"/>
-					</linearGradient>
-				</defs>
-				<path className="lock-shackle" d="M25 62V41a25 25 0 0 1 50 0v21" stroke="url(#clasp)" strokeWidth="11" />
-				<rect x="6" y="52" width="88" height="62" rx="15" fill="url(#padlock)" stroke="#ff97a2" strokeWidth="1.5"/>
-				<path d="M9 73q37 15 82-9v-2q-4-9-13-9H22Q9 53 9 67Z" fill="#fff" opacity=".1"/>
-				<path d="M45 84a9 9 0 1 1 10 0l2 12H43Z" fill="#34040b" stroke="#ff6479"/>
-			</svg>
+export function ImportPreview() {
+	return <AnimatedPreview description="The LinkVault Import extension sends three sample browser bookmarks for review. After confirmation, they’re saved in GitHub, Reddit and YouTube folders.">
+		<div className="example-panel import-preview">
+			<div className="browser-bar">
+				<div className="browser-dots" />
+				<span>Bookmarks</span>
+				<div className="extension-icon"><Puzzle size={17} /></div>
+			</div>
+			<div className="review-heading">
+				<img src="/mark.svg" width="22" height="22" alt="" />Review bookmarks
+			</div>
+			<div className="import-list">
+				{sampleLinks.map(item => <div key={item.id} className="import-entry">
+					<SiteMark site={item.platform} size={20} />
+					<span className="truncate">{item.title}</span>
+					<Bookmark size={15} />
+					<small><Folder size={14} />{item.platform}</small>
+				</div>)}
+			</div>
+			<div className="import-result">
+				<span>Import {sampleLinks.length} bookmarks</span>
+				<span><Check size={16} /> {sampleLinks.length} bookmarks imported</span>
+			</div>
+			<div className="extension-popup">
+				<strong><img src="/mark.svg" width="21" height="21" alt="" />LinkVault Import</strong>
+				<span>Send bookmarks for review <ArrowRight size={15} /></span>
+			</div>
+			<MousePointer2 className="import-pointer" size={25} fill="white" />
 		</div>
-	</div>;
+	</AnimatedPreview>;
 }
 
-// Illustrative data only. The public page never needs a vault or any keys.
-const ciphertext = ["9a 6e d4 7b 3f 81 c2", "4f 32 90 1a 0c 86 bd", "de 7b 8c f4 b5 92 ac", "8b 5d fa 91 74 03 d7"];
-
 export function EncryptionPreview() {
-	return <AnimatedPreview description="A bookmark is encrypted on your device. The cloud receives an encrypted copy, while your passphrase stays on your device.">
+	return <AnimatedPreview description="LinkVault encrypts the bookmark on your device. Only the encrypted copy goes to the cloud when you sync.">
 		<div className="encryption-demo">
-			<div className="cipher-track"><span className="incoming" /><span className="outgoing" /></div>
-			<VaultDial />
 			<div className="cipher-card plain-link">
 				<SiteMark site="YouTube" size={25} />
 				<div><small>On your device</small>NASA live streams</div>
 			</div>
+			<div className="encryption-seal">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+					<path className="lock-shackle" d="M7 11V8a5 5 0 0 1 10 0v3" />
+					<rect x="4" y="11" width="16" height="11" rx="3" />
+					<path d="M12 15.5v2" />
+				</svg>
+			</div>
 			<div className="cipher-card sealed-link">
-				<Cloud size={24} />
+				<Cloud size={25} />
 				<div><small>Encrypted for sync</small>
-					<code>{ciphertext.map(row => <span key={row}>{row}</span>)}</code>
+					<code><span>9a 6e d4 7b 3f 81 c2</span></code>
 				</div>
 			</div>
 		</div>

@@ -1,0 +1,124 @@
+.import-preview { isolation: isolate; pointer-events: none; user-select: none; }
+.browser-bar, .review-heading, .extension-popup strong, .extension-popup span,
+.import-entry, .import-entry small, .import-result span {
+	display: flex; align-items: center; gap: .65em;
+}
+.browser-bar, .review-heading {
+	height: 3.5em; padding: 0 1.05em; font-weight: 600; letter-spacing: -.025em;
+	border-bottom: 1px solid #ffffff14;
+}
+.browser-bar {
+	position: absolute; inset: 0 0 auto; justify-content: space-between; opacity: 0;
+	background: #ffffff05; border-radius: 20px 20px 0 0;
+}
+.browser-dots {
+	width: .46em; height: .46em; margin: 0 .86em; border-radius: 50%;
+	background: #77757c; box-shadow: -.86em 0 #77757c, .86em 0 #77757c;
+}
+.extension-icon {
+	display: grid; place-items: center; width: 2em; height: 2em; color: #d7d6dc;
+	border-radius: 8px; background: #ffffff0a;
+}
+.review-heading { justify-content: center; }
+.import-list { padding: .45em 1.05em; }
+.import-entry { height: 4.1em; font-weight: 550; letter-spacing: -.015em; }
+.import-entry + .import-entry { border-top: 1px solid #ffffff10; }
+.import-entry:nth-child(2) > .site-mark { color: #ff7745; }
+.import-entry:nth-child(3) > .site-mark { color: #ff475c; }
+.import-entry > .lucide-bookmark { position: absolute; right: 1.25em; color: #b1adb9; opacity: 0; }
+.import-entry small {
+	flex: none; margin-left: auto; gap: .4em; color: #d0cdd5; font-size: .81em; font-weight: 500;
+	background: #ffffff09; border-radius: 7px; padding: .45em .65em;
+}
+.import-entry small svg { color: #ff7083; }
+.import-result { margin-inline: 1.05em; height: 3.9em; }
+.import-result span {
+	height: 3.1em; font-size: .9em; font-weight: 600; justify-content: center;
+	border-radius: 10px; color: #84e6c3; background: #112c25;
+}
+.import-result span:first-child { opacity: 0; color: #fff; background: #df1630; }
+.import-result span + span { margin-top: -3.1em; }
+.extension-popup, .import-pointer { display: none; }
+@container (max-width: 335px) {
+	.import-entry { gap: .48em; font-size: .92em; }
+	.import-entry .site-mark { width: 1.3em; }
+	.import-entry small { padding: .4em; }
+	.import-list { padding-inline: .75em; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	/* Send from the extension, review the folders, then confirm. */
+	.browser-bar { animation-name: show-browser; }
+	.extension-icon { animation-name: select-extension; }
+	.review-heading { animation-name: show-review; }
+	.extension-popup {
+		display: grid; gap: .95em; position: absolute; top: 3.1em; right: .65em;
+		width: min(94%, 19em); border-radius: 14px; padding: 1em;
+		background: linear-gradient(150deg,#302e34,#19181d); border: 1px solid #ffffff2b;
+		box-shadow: 0 15px 35px #000b; transform-origin: 93% 0; animation-name: extension-open;
+	}
+	.extension-popup strong { font-weight: 640; font-size: .96em; }
+	.extension-popup span {
+		font-size: .83em; font-weight: 600; border-radius: 8px;
+		padding: .85em .45em; justify-content: center; background: #e41534;
+	}
+	.import-pointer {
+		display: block; position: absolute; stroke: #18161c; filter: drop-shadow(0 2px 4px #0009);
+		animation-name: import-clicks;
+	}
+	.import-entry { animation-name: review-entry; }
+	.import-entry > .lucide-bookmark { animation-name: show-browser; }
+	.import-entry small { animation-name: assign-folder; animation-fill-mode: backwards; }
+	.import-entry:nth-child(2) small { animation-delay: .15s; }
+	.import-entry:nth-child(3) small { animation-delay: .3s; }
+	.import-result { animation-name: reveal-confirm; }
+	.import-result span:first-child { animation-name: confirm-import; }
+	.import-result span + span { animation-name: finish-import; }
+
+	@keyframes show-browser {
+		0%, 33%, 99%, 100% { opacity: 1; }
+		40%, 92% { opacity: 0; }
+	}
+	@keyframes select-extension {
+		10%, 31% { color: #ff6a80; background: #ff284629; box-shadow: 0 0 0 3px #ff284611; }
+		0%, 5%, 39%, 100% { color: #d7d6dc; background: #ffffff0a; box-shadow: none; }
+	}
+	@keyframes extension-open {
+		0%, 12%, 39%, 100% { transform: translateY(-6px) scale(.87); opacity: 0; }
+		18%, 32% { transform: none; opacity: 1; }
+	}
+	@keyframes import-clicks {
+		0%, 100% { top: 46%; right: 25%; opacity: 0; }
+		6%, 33%, 60%, 70% { opacity: 1; }
+		11%, 15% { top: 1.65em; right: .6em; transform: none; }
+		13%, 30%, 68% { transform: scale(.78); }
+		26%, 33% { top: 7.45em; right: 14%; transform: none; }
+		41%, 53% { opacity: 0; top: 8em; right: 10%; }
+		65%, 70% { top: calc(100% - 2.35em); right: 23%; transform: none; }
+		76%, 97% { top: 100%; right: 18%; opacity: 0; }
+	}
+	@keyframes show-review {
+		0%, 38%, 99%, 100% { opacity: 0; transform: translateY(-5px); }
+		45%, 93% { opacity: 1; transform: none; }
+	}
+	@keyframes review-entry {
+		0%, 11%, 42%, 100% { opacity: 1; }
+		17%, 33% { opacity: .35; }
+	}
+	@keyframes assign-folder {
+		0%, 40%, 95%, 100% { transform: translateX(10px); opacity: 0; }
+		48%, 89% { transform: none; opacity: 1; }
+	}
+	@keyframes reveal-confirm {
+		0%, 35%, 100% { height: 0; }
+		45%, 93% { height: 3.9em; }
+	}
+	@keyframes confirm-import {
+		0%, 46%, 73%, 100% { opacity: 0; transform: scale(.94); }
+		53%, 67% { opacity: 1; transform: none; }
+	}
+	@keyframes finish-import {
+		0%, 70%, 97%, 100% { opacity: 0; transform: scale(.94); }
+		76%, 91% { opacity: 1; transform: none; }
+	}
+}
